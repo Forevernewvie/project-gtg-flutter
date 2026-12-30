@@ -253,9 +253,9 @@ class _SettingsActionTile extends StatelessWidget {
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
-            color: const Color(0x08FFFFFF), // Fixed to be dark transparent
+            color: colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(GtgUi.cardRadius - 2),
-            border: Border.all(color: const Color(0x1AFFFFFF)),
+            border: Border.all(color: colorScheme.outline),
           ),
           child: ListTile(
             contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),

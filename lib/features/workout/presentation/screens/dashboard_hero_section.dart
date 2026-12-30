@@ -28,82 +28,65 @@ class _HeroCard extends ConsumerWidget {
           )
         : l10n.quickLogHelper;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_DashboardPolicy.heroRadius),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: colorScheme.primary.withValues(alpha: 0.18),
-            blurRadius: 28,
-            offset: const Offset(0, 18),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 40,
-            offset: const Offset(0, 22),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_DashboardPolicy.heroRadius),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: GtgGradients.hero(Theme.of(context).brightness),
-            borderRadius: BorderRadius.circular(_DashboardPolicy.heroRadius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          child: Stack(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    _HeroHeader(
-                      title: l10n.dashboardTitle,
-                      subtitle: l10n.dashboardSubtitle,
-                      activeDaysLabel: l10n.activeDaysPill(activeDays),
-                    ),
-                    const SizedBox(height: 20),
-                    Semantics(
-                      header: true,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          heroValue,
-                          key: const Key('dashboard.todayTotalValue'),
-                          style: Theme.of(context).textTheme.displayMedium
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.9,
-                              ),
-                        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(_DashboardPolicy.heroRadius),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: GtgGradients.hero(Theme.of(context).brightness),
+          borderRadius: BorderRadius.circular(_DashboardPolicy.heroRadius),
+          border: Border.all(color: colorScheme.outline),
+        ),
+        child: Stack(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _HeroHeader(
+                    title: l10n.dashboardTitle,
+                    subtitle: l10n.dashboardSubtitle,
+                    activeDaysLabel: l10n.activeDaysPill(activeDays),
+                  ),
+                  const SizedBox(height: 20),
+                  Semantics(
+                    header: true,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        heroValue,
+                        key: const Key('dashboard.todayTotalValue'),
+                        style: Theme.of(context).textTheme.displayMedium
+                            ?.copyWith(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.9,
+                            ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      heroHint,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.88),
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    heroHint,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 18),
-                    _HeroPrimaryActionRow(
-                      exerciseLabel: primaryExerciseLabel,
-                      recommendedReps: mission.recommendedReps,
-                      completedSets: mission.completedSets,
-                      targetSets: mission.targetSets,
-                      enabled: !mission.isComplete && workoutState.hasValue,
-                      onPressed: () => _recordCurrentMissionSet(ref),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 18),
+                  _HeroPrimaryActionRow(
+                    exerciseLabel: primaryExerciseLabel,
+                    recommendedReps: mission.recommendedReps,
+                    completedSets: mission.completedSets,
+                    targetSets: mission.targetSets,
+                    enabled: !mission.isComplete && workoutState.hasValue,
+                    onPressed: () => _recordCurrentMissionSet(ref),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -134,6 +117,7 @@ class _HeroHeader extends StatelessWidget {
   /// Builds a responsive header row that can stack when space gets tight.
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final titleWidget = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -145,16 +129,16 @@ class _HeroHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.white,
+                  color: colorScheme.onSurface,
                   fontWeight: FontWeight.w900,
                 ),
               ),
             ),
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.info_outline,
-                color: Colors.white,
-                size: 24,
+                color: colorScheme.onSurfaceVariant,
+                size: 22,
               ),
               onPressed: () => showGtgInfoBottomSheet(context),
             ),
@@ -166,7 +150,7 @@ class _HeroHeader extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Colors.white.withValues(alpha: 0.90),
+            color: colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -175,19 +159,19 @@ class _HeroHeader extends StatelessWidget {
 
     final activeDaysPill = DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.20),
+        color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(GtgUi.pillRadius),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.35)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(
+            Icon(
               Icons.local_fire_department_rounded,
               size: 15,
-              color: Colors.white,
+              color: colorScheme.primary,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -196,7 +180,7 @@ class _HeroHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Colors.white,
+                  color: colorScheme.primary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -255,12 +239,13 @@ class _HeroPrimaryActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+        border: Border.all(color: colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -317,18 +302,19 @@ class _HeroActionSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: <Widget>[
         DecoratedBox(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
+            color: colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Padding(
-            padding: EdgeInsets.all(9),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
             child: Icon(
               Icons.flag_circle_rounded,
-              color: Colors.white,
+              color: colorScheme.primary,
               size: 24,
             ),
           ),
@@ -343,7 +329,7 @@ class _HeroActionSummary extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Colors.white,
+                  color: colorScheme.onSurface,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -353,7 +339,7 @@ class _HeroActionSummary extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.78),
+                  color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
               ),

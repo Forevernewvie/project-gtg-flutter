@@ -51,18 +51,13 @@ class RhythmHeatmapScreen extends StatelessWidget {
                                       ? Colors.white
                                       : Colors.white24,
                                 )
-                              : null,
-                          boxShadow: (!isAmbient && isActive)
-                              ? [
-                                  BoxShadow(
-                                    color: WatchTheme.neonMint.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : [],
+                              : (isActive
+                                    ? null
+                                    : Border.all(
+                                        color: WatchTheme.border,
+                                        width: 1,
+                                      )),
+                          boxShadow: const [],
                         ),
                       ),
                       const SizedBox(height: 4),

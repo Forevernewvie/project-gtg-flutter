@@ -518,10 +518,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get adaptiveCoachSubtitle => '가장 알맞은 운동 계획을 찾아서 추천해 드려요.';
 
   @override
-  String get adaptiveCoachRemoteSource => 'PocketBase';
+  String get adaptiveCoachRemoteSource => '원격 서버';
 
   @override
-  String get adaptiveCoachLocalSource => '기기 설정';
+  String get adaptiveCoachLocalSource => '로컬 규칙';
 
   @override
   String get adaptiveCoachIntensityRecover => '회복';
@@ -558,4 +558,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get adaptiveCoachRecommendedSetsLabel => '추천 세트';
+
+  @override
+  String get appMaintenanceTitle => '시스템 점검 안내';
+
+  @override
+  String get appMaintenanceBody => '서버 점검 중입니다.';
+
+  @override
+  String get appMaintenanceRetry => '다시 확인';
+
+  @override
+  String get appUpdateSnoozeToday => '오늘 하루 보지 않기';
 }

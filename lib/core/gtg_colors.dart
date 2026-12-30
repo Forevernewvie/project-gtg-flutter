@@ -7,34 +7,36 @@ abstract final class GtgColors {
   static const neonGreen = Color(0xFF00FF9D);
 
   static const _lightAccent = Color(0xFF0055FF);
-  static const _darkAccent = neonBlue;
+  static const _darkAccent = Color(0xFFC6F432); // Electric Lime
 
   static const _lightTextPrimary = Color(0xFF111111);
-  static const _darkTextPrimary = Color(0xFFFFFFFF);
+  static const _darkTextPrimary = Color(0xFFFAFAFA);
   static const _lightTextSecondary = Color(0xFF555555);
-  static const _darkTextSecondary = Color(0xFFAAAAAA);
+  static const _darkTextSecondary = Color(0xFFA1A1AA);
 
-  // High-end dark backgrounds for glow effects
+  // Neutral flat obsidian dark surfaces
   static const _lightBackground = Color(0xFFF5F7FA);
-  static const _darkBackground = Color(0xFF090E17); // Deep Cyber Blue-Black
+  static const _darkBackground = Color(0xFF09090B);
   static const _lightSurface = Color(0xFFFFFFFF);
-  static const _darkSurface = Color(0xFF131B26); // Slightly elevated blue-grey
+  static const _darkSurface = Color(0xFF141417);
   static const _lightSurfaceAlt = Color(0xFFE9EDF2);
-  static const _darkSurfaceAlt = Color(0xFF1A2433);
+  static const _darkSurfaceAlt = Color(0xFF1C1C21);
   static const _lightSurfaceMuted = Color(0xFFF0F3F7);
-  static const _darkSurfaceMuted = Color(0xFF0D141E);
+  static const _darkSurfaceMuted = Color(0xFF111114);
   static const _lightBorder = Color(0xFFDCDFE5);
-  static const _darkBorder = Color(0xFF28364A);
+  static const _darkBorder = Color(0xFF27272E);
 
+  static const _lightPrimaryContainer = Color(0xFFE6EEFF);
+  static const _darkPrimaryContainer = Color(0xFF222914);
   static const _lightWarningSurface = Color(0xFFFFF4E5);
-  static const _darkWarningSurface = Color(0xFF332014);
+  static const _darkWarningSurface = Color(0xFF292112);
   static const _lightSuccess = Color(0xFF00A36C);
-  static const _darkSuccess = neonGreen;
+  static const _darkSuccess = Color(0xFF34D399);
   static const _lightError = Color(0xFFFF3B30);
-  static const _darkError = Color(0xFFFF453A);
+  static const _darkError = Color(0xFFF87171);
 
   static const _onAccentLight = Color(0xFFFFFFFF);
-  static const _onAccentDark = Color(0xFF090E17);
+  static const _onAccentDark = Color(0xFF0A0B08);
 
   static Color accentFor(Brightness brightness) =>
       brightness == Brightness.dark ? _darkAccent : _lightAccent;
@@ -57,6 +59,10 @@ abstract final class GtgColors {
 
   static Color borderFor(Brightness brightness) =>
       brightness == Brightness.dark ? _darkBorder : _lightBorder;
+  static Color primaryContainerFor(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? _darkPrimaryContainer
+      : _lightPrimaryContainer;
   static Color warningSurfaceFor(Brightness brightness) =>
       brightness == Brightness.dark
       ? _darkWarningSurface
@@ -68,11 +74,7 @@ abstract final class GtgColors {
 
   static List<Color> pageBackgroundFor(Brightness brightness) {
     if (brightness == Brightness.dark) {
-      return [
-        const Color(0xFF0D1829),
-        const Color(0xFF090E17),
-        const Color(0xFF04060A),
-      ];
+      return [_darkBackground, _darkBackground, _darkBackground];
     }
     return [
       const Color(0xFFF5F7FA),
@@ -83,11 +85,7 @@ abstract final class GtgColors {
 
   static List<Color> heroGradientFor(Brightness brightness) {
     if (brightness == Brightness.dark) {
-      return [
-        const Color(0xFF00E5FF).withValues(alpha: 0.15),
-        const Color(0xFF9D00FF).withValues(alpha: 0.05),
-        Colors.transparent,
-      ];
+      return [const Color(0xFF181C13), _darkSurface, _darkSurface];
     }
     return [
       const Color(0xFF0055FF).withValues(alpha: 0.1),

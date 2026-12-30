@@ -140,24 +140,22 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Completed sets'),
+      find.text('Today'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Recommended GTG reps'), findsWidgets);
-    expect(find.text('6 reps'), findsWidgets);
+    expect(find.text('Recommended GTG reps'), findsOneWidget);
+    expect(find.text('6 reps'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('2/5 sets'), findsOneWidget);
-    expect(find.text('Completed sets'), findsOneWidget);
-    expect(find.text('2 sets'), findsOneWidget);
-    expect(find.text('Target sets'), findsOneWidget);
-    expect(find.text('5 sets'), findsWidgets);
     expect(find.text('3 sets left today'), findsOneWidget);
+    expect(find.byKey(const Key('coach.adaptiveRecommendation')), findsNothing);
+    expect(find.byKey(const Key('coach.localInsights')), findsNothing);
   });
 
-  testWidgets('GTG coach screen renders local insight guidance', (
+  testWidgets('GTG coach screen omits redundant adaptive and insight cards', (
     tester,
   ) async {
     final now = DateTime(2026, 4, 22, 13);
@@ -180,18 +178,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('coach.localInsights')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Local insights'), findsOneWidget);
-    expect(find.text('Private signals from your recent logs.'), findsOneWidget);
-    expect(
-      find.text('Add max reps to unlock personalized guidance.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('coach.adaptiveRecommendation')), findsNothing);
+    expect(find.byKey(const Key('coach.localInsights')), findsNothing);
+    expect(find.text('Adaptive Coach'), findsNothing);
+    expect(find.text('Local insights'), findsNothing);
   });
 }

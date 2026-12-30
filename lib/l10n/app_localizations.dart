@@ -149,7 +149,7 @@ abstract class AppLocalizations {
   /// No description provided for @activeDaysPill.
   ///
   /// In en, this message translates to:
-  /// **'ACTIVE {count} DAYS'**
+  /// **'{count, plural, =1{ACTIVE 1 DAY} other{ACTIVE {count} DAYS}}'**
   String activeDaysPill(int count);
 
   /// No description provided for @quickLogTitle.
@@ -845,7 +845,7 @@ abstract class AppLocalizations {
   /// No description provided for @gtgInsightConsistency.
   ///
   /// In en, this message translates to:
-  /// **'You trained on {count} days in the last 14 days.'**
+  /// **'{count, plural, =1{You trained on 1 day in the last 14 days.} other{You trained on {count} days in the last 14 days.}}'**
   String gtgInsightConsistency(int count);
 
   /// No description provided for @gtgInsightTrainingWindow.
@@ -893,7 +893,7 @@ abstract class AppLocalizations {
   /// No description provided for @daysWithUnit.
   ///
   /// In en, this message translates to:
-  /// **'{count} days'**
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
   String daysWithUnit(int count);
 
   /// No description provided for @notifTitle.
@@ -929,7 +929,7 @@ abstract class AppLocalizations {
   /// No description provided for @missionRecoverySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'You missed {count} days. One light set is enough to restart.'**
+  /// **'{count, plural, =1{You missed 1 day. One light set is enough to restart.} other{You missed {count} days. One light set is enough to restart.}}'**
   String missionRecoverySubtitle(int count);
 
   /// No description provided for @missionCompleteTitle.
@@ -983,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @missionRhythmValue.
   ///
   /// In en, this message translates to:
-  /// **'{count} active days'**
+  /// **'{count, plural, =1{1 active day} other{{count} active days}}'**
   String missionRhythmValue(int count);
 
   /// No description provided for @calendarRhythmMessage.
@@ -995,7 +995,7 @@ abstract class AppLocalizations {
   /// No description provided for @calendarRecoveryMessage.
   ///
   /// In en, this message translates to:
-  /// **'No penalty for a gap. You missed {count} days; restart with one easy set today.'**
+  /// **'{count, plural, =1{No penalty for a gap. You missed 1 day; restart with one easy set today.} other{No penalty for a gap. You missed {count} days; restart with one easy set today.}}'**
   String calendarRecoveryMessage(int count);
 
   /// No description provided for @adaptiveCoachTitle.
@@ -1007,13 +1007,13 @@ abstract class AppLocalizations {
   /// No description provided for @adaptiveCoachSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Server-ready guidance with local fallback rules.'**
+  /// **'Adaptive guidance powered by local rules.'**
   String get adaptiveCoachSubtitle;
 
   /// No description provided for @adaptiveCoachRemoteSource.
   ///
   /// In en, this message translates to:
-  /// **'PocketBase'**
+  /// **'remote server'**
   String get adaptiveCoachRemoteSource;
 
   /// No description provided for @adaptiveCoachLocalSource.
@@ -1085,6 +1085,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recommended sets'**
   String get adaptiveCoachRecommendedSetsLabel;
+
+  /// No description provided for @appMaintenanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance Notice'**
+  String get appMaintenanceTitle;
+
+  /// No description provided for @appMaintenanceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is currently under maintenance.'**
+  String get appMaintenanceBody;
+
+  /// No description provided for @appMaintenanceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get appMaintenanceRetry;
+
+  /// No description provided for @appUpdateSnoozeToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide for today'**
+  String get appUpdateSnoozeToday;
 }
 
 class _AppLocalizationsDelegate

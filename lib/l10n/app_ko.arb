@@ -335,8 +335,8 @@
   },
   "adaptiveCoachTitle": "맞춤 코치",
   "adaptiveCoachSubtitle": "가장 알맞은 운동 계획을 찾아서 추천해 드려요.",
-  "adaptiveCoachRemoteSource": "PocketBase",
-  "adaptiveCoachLocalSource": "기기 설정",
+  "adaptiveCoachRemoteSource": "원격 서버",
+  "adaptiveCoachLocalSource": "로컬 규칙",
   "adaptiveCoachIntensityRecover": "회복",
   "adaptiveCoachIntensityMaintain": "유지",
   "adaptiveCoachIntensityProgress": "증가",
@@ -359,5 +359,9 @@
       }
     }
   },
-  "adaptiveCoachRecommendedSetsLabel": "추천 세트"
+  "adaptiveCoachRecommendedSetsLabel": "추천 세트",
+  "appMaintenanceTitle": "시스템 점검 안내",
+  "appMaintenanceBody": "서버 점검 중입니다.",
+  "appMaintenanceRetry": "다시 확인",
+  "appUpdateSnoozeToday": "오늘 하루 보지 않기"
 }

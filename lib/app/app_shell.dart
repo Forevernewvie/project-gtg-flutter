@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -38,10 +36,19 @@ class AppShell extends StatelessWidget {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(GtgUi.controlRadius + 4),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(
+                      GtgUi.controlRadius + 4,
+                    ),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      GtgUi.controlRadius + 4,
+                    ),
                     child: NavigationBar(
                       selectedIndex: navigationShell.currentIndex,
                       onDestinationSelected: navigationShell.goBranch,

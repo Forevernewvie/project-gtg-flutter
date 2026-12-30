@@ -63,8 +63,8 @@ class GtgInfoBottomSheet extends StatelessWidget {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF00E5FF), // Neon Cyan
-              foregroundColor: Colors.black,
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(100),
@@ -73,7 +73,7 @@ class GtgInfoBottomSheet extends StatelessWidget {
             child: Text(
               '확인',
               style: textTheme.labelLarge?.copyWith(
-                color: Colors.black,
+                color: colorScheme.onPrimary,
                 fontWeight: FontWeight.bold,
               ),
             ),

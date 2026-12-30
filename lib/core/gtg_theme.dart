@@ -34,7 +34,7 @@ abstract final class GtgTheme {
     final surface = GtgColors.surfaceFor(brightness);
     final surfaceAlt = GtgColors.surfaceAltFor(brightness);
     final border = GtgColors.borderFor(brightness);
-    final warningSurface = GtgColors.warningSurfaceFor(brightness);
+    final primaryContainer = GtgColors.primaryContainerFor(brightness);
     final success = GtgColors.successFor(brightness);
     final error = GtgColors.errorFor(brightness);
     final onSurface = GtgColors.textPrimaryFor(brightness);
@@ -47,7 +47,7 @@ abstract final class GtgTheme {
         ).copyWith(
           primary: accent,
           onPrimary: onAccent,
-          primaryContainer: warningSurface,
+          primaryContainer: primaryContainer,
           onPrimaryContainer: onSurface,
           secondary: success,
           onSecondary: onAccent,
@@ -64,7 +64,7 @@ abstract final class GtgTheme {
           outline: border,
           outlineVariant: border,
           error: error,
-          onError: const Color(0xFF0F141A),
+          onError: isDark ? onAccent : Colors.white,
         );
 
     final baseTextTheme = isDark
@@ -129,12 +129,12 @@ abstract final class GtgTheme {
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
-        backgroundColor: surface.withValues(alpha: isDark ? 0.94 : 0.88),
-        indicatorColor: accent.withValues(alpha: isDark ? 0.26 : 0.14),
+        backgroundColor: isDark ? const Color(0xFF101013) : surface,
+        indicatorColor: isDark ? accent : accent.withValues(alpha: 0.14),
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return IconThemeData(color: accent);
+            return IconThemeData(color: isDark ? onAccent : accent);
           }
           return IconThemeData(color: onSurfaceVariant);
         }),

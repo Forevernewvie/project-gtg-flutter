@@ -18,7 +18,7 @@
       }
     }
   },
-  "activeDaysPill": "ACTIVE {count} DAYS",
+  "activeDaysPill": "{count, plural, =1{ACTIVE 1 DAY} other{ACTIVE {count} DAYS}}",
   "@activeDaysPill": {
     "placeholders": {
       "count": {
@@ -231,7 +231,7 @@
   "gtgInsightsTitle": "Local insights",
   "gtgInsightsSubtitle": "Private signals from your recent logs.",
   "gtgInsightBaselineMissing": "Add max reps to unlock personalized guidance.",
-  "gtgInsightConsistency": "You trained on {count} days in the last 14 days.",
+  "gtgInsightConsistency": "{count, plural, =1{You trained on 1 day in the last 14 days.} other{You trained on {count} days in the last 14 days.}}",
   "@gtgInsightConsistency": {
     "placeholders": {
       "count": {
@@ -260,7 +260,7 @@
       }
     }
   },
-  "daysWithUnit": "{count} days",
+  "daysWithUnit": "{count, plural, =1{1 day} other{{count} days}}",
   "@daysWithUnit": {
     "placeholders": {
       "count": {
@@ -273,7 +273,7 @@
   "missionTodayTitle": "Today's GTG mission",
   "missionTodaySubtitle": "A small plan for coming back today, not a workout marathon.",
   "missionRecoveryTitle": "Return mission",
-  "missionRecoverySubtitle": "You missed {count} days. One light set is enough to restart.",
+  "missionRecoverySubtitle": "{count, plural, =1{You missed 1 day. One light set is enough to restart.} other{You missed {count} days. One light set is enough to restart.}}",
   "@missionRecoverySubtitle": {
     "placeholders": {
       "count": {
@@ -306,7 +306,7 @@
   "missionNextSetLabel": "Next set",
   "missionDoneValue": "Done",
   "missionRhythmLabel": "7-day rhythm",
-  "missionRhythmValue": "{count} active days",
+  "missionRhythmValue": "{count, plural, =1{1 active day} other{{count} active days}}",
   "@missionRhythmValue": {
     "placeholders": {
       "count": {
@@ -325,7 +325,7 @@
       }
     }
   },
-  "calendarRecoveryMessage": "No penalty for a gap. You missed {count} days; restart with one easy set today.",
+  "calendarRecoveryMessage": "{count, plural, =1{No penalty for a gap. You missed 1 day; restart with one easy set today.} other{No penalty for a gap. You missed {count} days; restart with one easy set today.}}",
   "@calendarRecoveryMessage": {
     "placeholders": {
       "count": {
@@ -334,8 +334,8 @@
     }
   },
   "adaptiveCoachTitle": "Adaptive Coach",
-  "adaptiveCoachSubtitle": "Server-ready guidance with local fallback rules.",
-  "adaptiveCoachRemoteSource": "PocketBase",
+  "adaptiveCoachSubtitle": "Adaptive guidance powered by local rules.",
+  "adaptiveCoachRemoteSource": "remote server",
   "adaptiveCoachLocalSource": "local rules",
   "adaptiveCoachIntensityRecover": "Recovery",
   "adaptiveCoachIntensityMaintain": "Maintain",
@@ -359,5 +359,9 @@
       }
     }
   },
-  "adaptiveCoachRecommendedSetsLabel": "Recommended sets"
+  "adaptiveCoachRecommendedSetsLabel": "Recommended sets",
+  "appMaintenanceTitle": "Maintenance Notice",
+  "appMaintenanceBody": "The server is currently under maintenance.",
+  "appMaintenanceRetry": "Retry",
+  "appUpdateSnoozeToday": "Hide for today"
 }

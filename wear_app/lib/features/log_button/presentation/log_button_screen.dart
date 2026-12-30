@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,15 +26,33 @@ final logErrorProvider = NotifierProvider<LogErrorState, String?>(
   () => LogErrorState(),
 );
 
-class LogButtonScreen extends ConsumerWidget {
+class LogButtonScreen extends ConsumerStatefulWidget {
   final bool isAmbient;
   const LogButtonScreen({super.key, required this.isAmbient});
 
-  Future<void> _handleLog(WidgetRef ref) async {
-    if (isAmbient) return;
+  @override
+  ConsumerState<LogButtonScreen> createState() => _LogButtonScreenState();
+}
+
+class _LogButtonScreenState extends ConsumerState<LogButtonScreen> {
+  Timer? _loadingTimer;
+  Timer? _errorClearTimer;
+
+  @override
+  void dispose() {
+    _loadingTimer?.cancel();
+    _errorClearTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _handleLog() async {
+    if (widget.isAmbient) return;
 
     final isLoading = ref.read(logButtonStateProvider);
     if (isLoading) return;
+
+    _loadingTimer?.cancel();
+    _errorClearTimer?.cancel();
 
     HapticFeedback.lightImpact();
     ref.read(logButtonStateProvider.notifier).setState(true);
@@ -40,77 +60,94 @@ class LogButtonScreen extends ConsumerWidget {
 
     try {
       await ref.read(watchSyncClientProvider).sendLogSet();
-    } catch (e) {
-      ref.read(logErrorProvider.notifier).setState("폰 연결 끊김");
+    } catch (_) {
+      if (!mounted) return;
+      ref.read(logErrorProvider.notifier).setState('폰 연결 끊김');
       HapticFeedback.vibrate();
-    } finally {
-      Future.delayed(const Duration(milliseconds: 500), () {
-        ref.read(logButtonStateProvider.notifier).setState(false);
-        Future.delayed(const Duration(seconds: 2), () {
-          ref.read(logErrorProvider.notifier).setState(null);
-        });
+      _errorClearTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        ref.read(logErrorProvider.notifier).setState(null);
       });
+    } finally {
+      if (mounted) {
+        _loadingTimer = Timer(const Duration(milliseconds: 500), () {
+          if (!mounted) return;
+          ref.read(logButtonStateProvider.notifier).setState(false);
+        });
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isLoading = ref.watch(logButtonStateProvider);
     final errorMsg = ref.watch(logErrorProvider);
+    final isAmbient = widget.isAmbient;
 
     return Scaffold(
       backgroundColor: isAmbient ? Colors.black : WatchTheme.darkBackground,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            GestureDetector(
-              onTap: () => _handleLog(ref),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                // 3. 터치 타깃 48dp 이상 확보 (현재 160dp)
-                width: isAmbient ? 160 : (isLoading ? 140 : 160),
-                height: isAmbient ? 160 : (isLoading ? 140 : 160),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  // 앰비언트 모드 번인 방지: 속을 비우고 테두리만
-                  color: isAmbient ? Colors.transparent : WatchTheme.slateGray,
-                  border: isAmbient
-                      ? Border.all(color: Colors.white54, width: 2)
-                      : null,
-                  boxShadow: (isAmbient || isLoading)
-                      ? []
-                      : [
-                          BoxShadow(
-                            color: WatchTheme.neonMint.withValues(alpha: 0.2),
-                            blurRadius: 20,
-                            spreadRadius: 5,
-                          ),
-                        ],
-                ),
-                child: Center(
-                  child: Text(
-                    '+1',
-                    style: TextStyle(
-                      color: isAmbient ? Colors.white54 : WatchTheme.neonMint,
-                      fontSize: 64,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -2,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                button: !isAmbient,
+                enabled: !isAmbient && !isLoading,
+                label: 'Log 1 GTG set',
+                child: GestureDetector(
+                  onTap: _handleLog,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: isAmbient ? 160 : (isLoading ? 140 : 160),
+                    height: isAmbient ? 160 : (isLoading ? 140 : 160),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isAmbient
+                          ? Colors.transparent
+                          : WatchTheme.slateGray,
+                      border: isAmbient
+                          ? Border.all(color: Colors.white54, width: 2)
+                          : Border.all(
+                              color: isLoading
+                                  ? WatchTheme.neonMint
+                                  : WatchTheme.border,
+                              width: 1.5,
+                            ),
+                      boxShadow: const [],
+                    ),
+                    child: Center(
+                      child: Text(
+                        '+1',
+                        style: TextStyle(
+                          color: isAmbient
+                              ? Colors.white54
+                              : WatchTheme.neonMint,
+                          fontSize: 64,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -2,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            // 에러 메시지 공간 (폰 연결 끊김 등)
-            if (errorMsg != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: Text(
-                  errorMsg,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+              if (errorMsg != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6.0),
+                  child: Text(
+                    errorMsg,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,8 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 
-import '../gtg_colors.dart';
-
 class GtgNeonCircularProgress extends StatelessWidget {
   const GtgNeonCircularProgress({
     super.key,
@@ -19,11 +17,17 @@ class GtgNeonCircularProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _NeonRingPainter(progress: progress, strokeWidth: strokeWidth),
+        painter: _NeonRingPainter(
+          progress: progress,
+          strokeWidth: strokeWidth,
+          trackColor: colorScheme.outline,
+          progressColor: colorScheme.primary,
+        ),
         child: Center(child: child),
       ),
     );
@@ -31,60 +35,52 @@ class GtgNeonCircularProgress extends StatelessWidget {
 }
 
 class _NeonRingPainter extends CustomPainter {
-  _NeonRingPainter({required this.progress, required this.strokeWidth});
+  _NeonRingPainter({
+    required this.progress,
+    required this.strokeWidth,
+    required this.trackColor,
+    required this.progressColor,
+  });
 
   final double progress;
   final double strokeWidth;
+  final Color trackColor;
+  final Color progressColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - strokeWidth) / 2;
+    final radius = (min(size.width, size.height) - strokeWidth) / 2;
+    if (radius <= 0) return;
 
-    // Draw background track
     final trackPaint = Paint()
-      ..color = const Color(0xFF28364A).withValues(alpha: 0.5)
+      ..color = trackColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
 
     canvas.drawCircle(center, radius, trackPaint);
 
-    if (progress <= 0) return;
+    if (!progress.isFinite || progress <= 0) return;
 
     final sweepAngle = 2 * pi * progress.clamp(0.0, 1.0);
     final startAngle = -pi / 2;
-
     final rect = Rect.fromCircle(center: center, radius: radius);
 
-    const gradient = SweepGradient(
-      startAngle: -pi / 2,
-      endAngle: 3 * pi / 2,
-      colors: [GtgColors.neonBlue, GtgColors.neonPurple, GtgColors.neonBlue],
-      stops: [0.0, 0.5, 1.0],
-    );
-
     final progressPaint = Paint()
-      ..shader = gradient.createShader(rect)
+      ..color = progressColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
 
-    // Draw neon glow (blurred shadow)
-    final glowPaint = Paint()
-      ..shader = gradient.createShader(rect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
-
-    canvas.drawArc(rect, startAngle, sweepAngle, false, glowPaint);
     canvas.drawArc(rect, startAngle, sweepAngle, false, progressPaint);
   }
 
   @override
   bool shouldRepaint(covariant _NeonRingPainter oldDelegate) {
     return oldDelegate.progress != progress ||
-        oldDelegate.strokeWidth != strokeWidth;
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.progressColor != progressColor;
   }
 }

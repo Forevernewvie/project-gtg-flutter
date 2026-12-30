@@ -37,7 +37,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String activeDaysPill(int count) {
-    return 'ACTIVE $count DAYS';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ACTIVE $count DAYS',
+      one: 'ACTIVE 1 DAY',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -432,7 +438,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String gtgInsightConsistency(int count) {
-    return 'You trained on $count days in the last 14 days.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You trained on $count days in the last 14 days.',
+      one: 'You trained on 1 day in the last 14 days.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -463,7 +475,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String daysWithUnit(int count) {
-    return '$count days';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -485,7 +503,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String missionRecoverySubtitle(int count) {
-    return 'You missed $count days. One light set is enough to restart.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You missed $count days. One light set is enough to restart.',
+      one: 'You missed 1 day. One light set is enough to restart.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -519,7 +543,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String missionRhythmValue(int count) {
-    return '$count active days';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active days',
+      one: '1 active day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -529,7 +559,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String calendarRecoveryMessage(int count) {
-    return 'No penalty for a gap. You missed $count days; restart with one easy set today.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No penalty for a gap. You missed $count days; restart with one easy set today.',
+      one:
+          'No penalty for a gap. You missed 1 day; restart with one easy set today.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -537,10 +575,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adaptiveCoachSubtitle =>
-      'Server-ready guidance with local fallback rules.';
+      'Adaptive guidance powered by local rules.';
 
   @override
-  String get adaptiveCoachRemoteSource => 'PocketBase';
+  String get adaptiveCoachRemoteSource => 'remote server';
 
   @override
   String get adaptiveCoachLocalSource => 'local rules';
@@ -580,4 +618,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adaptiveCoachRecommendedSetsLabel => 'Recommended sets';
+
+  @override
+  String get appMaintenanceTitle => 'Maintenance Notice';
+
+  @override
+  String get appMaintenanceBody => 'The server is currently under maintenance.';
+
+  @override
+  String get appMaintenanceRetry => 'Retry';
+
+  @override
+  String get appUpdateSnoozeToday => 'Hide for today';
 }

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'gtg_ui.dart';
@@ -21,43 +20,17 @@ class GtgGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final radius = borderRadius ?? BorderRadius.circular(GtgUi.cardRadius + 8);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
+      padding: padding,
       decoration: BoxDecoration(
+        color: colorScheme.surface,
         borderRadius: radius,
-        boxShadow: showGlow && isDark && glowColor != null
-            ? [
-                BoxShadow(
-                  color: glowColor!.withValues(alpha: 0.15),
-                  blurRadius: 24,
-                  spreadRadius: -4,
-                ),
-              ]
-            : null,
+        border: Border.all(color: colorScheme.outline, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0x0AFFFFFF) : const Color(0x66FFFFFF),
-              borderRadius: radius,
-              border: Border.all(
-                color: isDark
-                    ? const Color(0x1AFFFFFF)
-                    : const Color(0x33000000),
-                width: 0.8,
-              ),
-            ),
-            child: child,
-          ),
-        ),
-      ),
+      child: child,
     );
   }
 }

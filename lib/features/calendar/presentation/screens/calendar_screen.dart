@@ -440,36 +440,34 @@ class _MonthHeatmap extends StatelessWidget {
             final date = cells[index];
             if (date == null) return const SizedBox.shrink();
 
+            final colorScheme = Theme.of(context).colorScheme;
             final key = startOfDay(date);
             final total = dayTotals[key] ?? 0;
             final isSelected = isSameDay(date, selectedDay);
             final hasActivity = total > 0;
 
-            // Painter's Touch: Elegant Slate Gray for activity
             final Color cellBg;
             final Color textColor;
             final Border? border;
             final List<BoxShadow>? boxShadow;
 
             if (hasActivity) {
-              // High-end Cyberpunk metallic/slate look for active days
-              cellBg = const Color(0xFF475569); // Sleek Slate Gray
-              textColor = Colors.white;
+              cellBg = colorScheme.primaryContainer;
+              textColor = colorScheme.primary;
               border = Border.all(
-                color: const Color(0xFF64748B),
+                color: colorScheme.primary.withValues(alpha: 0.45),
                 width: 1,
-              ); // Subtle lighter edge
+              );
               boxShadow = null;
             } else {
-              // Empty days
-              cellBg = const Color(0xFF131B26); // Dark surface
-              textColor = Colors.white.withValues(alpha: 0.3);
-              border = Border.all(color: const Color(0x1AFFFFFF), width: 1);
+              cellBg = colorScheme.surfaceContainerLow;
+              textColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.72);
+              border = Border.all(color: colorScheme.outline, width: 1);
               boxShadow = null;
             }
 
             final activeBorder = isSelected
-                ? Border.all(color: Colors.white, width: 2)
+                ? Border.all(color: colorScheme.onSurface, width: 2)
                 : border;
 
             return SizedBox(
