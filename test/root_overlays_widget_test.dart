@@ -19,6 +19,7 @@ import 'package:project_gtg/data/persistence/gtg_persistence.dart';
 import 'package:project_gtg/data/persistence/persistence_provider.dart';
 import 'package:project_gtg/features/update/models/app_update_info.dart';
 import 'package:project_gtg/features/update/services/app_update_checker.dart';
+import 'package:project_gtg/features/update/services/play_in_app_update_client.dart';
 import 'package:project_gtg/l10n/app_localizations.dart';
 
 import 'test_app.dart';
@@ -101,6 +102,41 @@ class _NoopLogger implements AppLogger {
 
   @override
   void warning(String message, {Object? error, StackTrace? stackTrace}) {}
+}
+
+class _FakePlayInAppUpdateClient implements PlayInAppUpdateClient {
+  _FakePlayInAppUpdateClient({
+    this.flexibleResult = PlayUpdateActionResult.success,
+    this.immediateResult = PlayUpdateActionResult.success,
+  });
+
+  final PlayUpdateActionResult flexibleResult;
+  final PlayUpdateActionResult immediateResult;
+  int flexibleCalls = 0;
+  int immediateCalls = 0;
+  int completeCalls = 0;
+
+  @override
+  Future<PlayUpdateCheckResult> checkForUpdate() async =>
+      const PlayUpdateCheckResult.unavailable();
+
+  @override
+  Future<PlayUpdateActionResult> startFlexibleUpdate() async {
+    flexibleCalls += 1;
+    return flexibleResult;
+  }
+
+  @override
+  Future<PlayUpdateActionResult> performImmediateUpdate() async {
+    immediateCalls += 1;
+    return immediateResult;
+  }
+
+  @override
+  Future<bool> completeFlexibleUpdate() async {
+    completeCalls += 1;
+    return true;
+  }
 }
 
 class _SequenceAppUpdateChecker extends AppUpdateChecker {
@@ -456,6 +492,271 @@ void main() {
       expect(checker.callCount, 2);
       expect(find.text('Maintenance Notice'), findsNothing);
       expect(find.text('maint-home'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RootOverlays Play-managed flexible update completes on success, stays quiet on cancel, and falls back on failure',
+    (tester) async {
+      final persistence = _MemoryPersistence()
+        .._prefs = const UserPreferences(
+          hasCompletedOnboarding: true,
+          primaryExercise: ExerciseType.pushUp,
+        );
+
+      const update = AppUpdateInfo(
+        updateRequired: true,
+        updateType: 'OPTIONAL',
+        latestVersionCode: 24,
+        latestVersionName: 'build 24',
+        title: '',
+        message: '',
+        storeUrl:
+            'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
+        maintenanceActive: false,
+        maintenanceMessage: '',
+        isPlayManaged: true,
+        flexibleAllowed: true,
+      );
+
+      Future<void> pumpCase(
+        String keySuffix,
+        _FakePlayInAppUpdateClient play,
+        _FakeExternalLinkLauncher launcher,
+      ) async {
+        final navKey = GlobalKey<NavigatorState>(debugLabel: 'play-$keySuffix');
+        final router = GoRouter(
+          navigatorKey: navKey,
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) =>
+                  Scaffold(body: Center(child: Text('play-$keySuffix'))),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey<String>('play-scope-$keySuffix'),
+            overrides: [
+              persistenceProvider.overrideWithValue(persistence),
+              appUpdateCheckerProvider.overrideWithValue(
+                _FakeAppUpdateChecker(update),
+              ),
+              playInAppUpdateClientProvider.overrideWithValue(play),
+              externalLinkLauncherProvider.overrideWithValue(launcher),
+            ],
+            child: _buildRouterApp(navigatorKey: navKey, router: router),
+          ),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Update'));
+        await tester.pumpAndSettle();
+      }
+
+      final successPlay = _FakePlayInAppUpdateClient(
+        flexibleResult: PlayUpdateActionResult.success,
+      );
+      final successLauncher = _FakeExternalLinkLauncher();
+      await pumpCase('ok', successPlay, successLauncher);
+      expect(successPlay.flexibleCalls, 1);
+      expect(successPlay.completeCalls, 1);
+      expect(successLauncher.launchCount, 0);
+
+      final cancelPlay = _FakePlayInAppUpdateClient(
+        flexibleResult: PlayUpdateActionResult.userDenied,
+      );
+      final cancelLauncher = _FakeExternalLinkLauncher();
+      await pumpCase('cancel', cancelPlay, cancelLauncher);
+      expect(cancelPlay.flexibleCalls, 1);
+      expect(cancelPlay.completeCalls, 0);
+      expect(cancelLauncher.launchCount, 0);
+
+      final failPlay = _FakePlayInAppUpdateClient(
+        flexibleResult: PlayUpdateActionResult.failed,
+      );
+      final failLauncher = _FakeExternalLinkLauncher();
+      await pumpCase('fail', failPlay, failLauncher);
+      expect(failPlay.flexibleCalls, 1);
+      expect(failPlay.completeCalls, 0);
+      expect(failLauncher.launchCount, 1);
+    },
+  );
+
+  testWidgets(
+    'RootOverlays downloaded Play update ignores snooze and completes immediately',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'update_snooze_until': DateTime.now()
+            .add(const Duration(hours: 24))
+            .millisecondsSinceEpoch,
+      });
+      final persistence = _MemoryPersistence()
+        .._prefs = const UserPreferences(
+          hasCompletedOnboarding: true,
+          primaryExercise: ExerciseType.pushUp,
+        );
+      final play = _FakePlayInAppUpdateClient();
+      final navKey = GlobalKey<NavigatorState>(debugLabel: 'play-dl');
+      final router = GoRouter(
+        navigatorKey: navKey,
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Center(child: Text('dl'))),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            persistenceProvider.overrideWithValue(persistence),
+            appUpdateCheckerProvider.overrideWithValue(
+              _FakeAppUpdateChecker(
+                const AppUpdateInfo(
+                  updateRequired: true,
+                  updateType: 'OPTIONAL',
+                  latestVersionCode: 24,
+                  latestVersionName: 'build 24',
+                  title: '',
+                  message: '',
+                  storeUrl:
+                      'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
+                  maintenanceActive: false,
+                  maintenanceMessage: '',
+                  isPlayManaged: true,
+                  isDownloaded: true,
+                ),
+              ),
+            ),
+            playInAppUpdateClientProvider.overrideWithValue(play),
+          ],
+          child: _buildRouterApp(navigatorKey: navKey, router: router),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Update available'), findsOneWidget);
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(play.completeCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'RootOverlays Play-managed FORCE immediate update invokes performImmediateUpdate',
+    (tester) async {
+      final persistence = _MemoryPersistence()
+        .._prefs = const UserPreferences(
+          hasCompletedOnboarding: true,
+          primaryExercise: ExerciseType.pushUp,
+        );
+      final play = _FakePlayInAppUpdateClient();
+      final navKey = GlobalKey<NavigatorState>(debugLabel: 'play-imm');
+      final router = GoRouter(
+        navigatorKey: navKey,
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Center(child: Text('imm'))),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            persistenceProvider.overrideWithValue(persistence),
+            appUpdateCheckerProvider.overrideWithValue(
+              _FakeAppUpdateChecker(
+                const AppUpdateInfo(
+                  updateRequired: true,
+                  updateType: 'FORCE',
+                  latestVersionCode: 25,
+                  latestVersionName: 'build 25',
+                  title: '',
+                  message: '',
+                  storeUrl:
+                      'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
+                  maintenanceActive: false,
+                  maintenanceMessage: '',
+                  isPlayManaged: true,
+                  immediateAllowed: true,
+                ),
+              ),
+            ),
+            playInAppUpdateClientProvider.overrideWithValue(play),
+          ],
+          child: _buildRouterApp(navigatorKey: navKey, router: router),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Later'), findsNothing);
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(play.immediateCalls, 1);
+
+      // Failed immediate update falls back to official Play Store URL.
+      final failPlay = _FakePlayInAppUpdateClient(
+        immediateResult: PlayUpdateActionResult.failed,
+      );
+      final failLauncher = _FakeExternalLinkLauncher();
+      final failNavKey = GlobalKey<NavigatorState>(debugLabel: 'play-imm-fail');
+      final failRouter = GoRouter(
+        navigatorKey: failNavKey,
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                const Scaffold(body: Center(child: Text('imm-fail'))),
+          ),
+        ],
+      );
+      addTearDown(failRouter.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey<String>('play-imm-fail-scope'),
+          overrides: [
+            persistenceProvider.overrideWithValue(persistence),
+            appUpdateCheckerProvider.overrideWithValue(
+              _FakeAppUpdateChecker(
+                const AppUpdateInfo(
+                  updateRequired: true,
+                  updateType: 'FORCE',
+                  latestVersionCode: 25,
+                  latestVersionName: 'build 25',
+                  title: '',
+                  message: '',
+                  storeUrl:
+                      'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
+                  maintenanceActive: false,
+                  maintenanceMessage: '',
+                  isPlayManaged: true,
+                  immediateAllowed: true,
+                ),
+              ),
+            ),
+            playInAppUpdateClientProvider.overrideWithValue(failPlay),
+            externalLinkLauncherProvider.overrideWithValue(failLauncher),
+          ],
+          child: _buildRouterApp(navigatorKey: failNavKey, router: failRouter),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(failPlay.immediateCalls, 1);
+      expect(failLauncher.launchCount, 1);
     },
   );
 }

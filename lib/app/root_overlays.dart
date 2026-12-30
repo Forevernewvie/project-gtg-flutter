@@ -1,9 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/app_link_policy.dart';
 import '../core/env.dart';
 import '../core/external_link_launcher.dart';
 import '../core/gtg_gradients.dart';
@@ -13,6 +14,7 @@ import '../features/onboarding/state/user_preferences_controller.dart';
 import '../features/reminders/state/reminder_controller.dart';
 import '../features/update/models/app_update_info.dart';
 import '../features/update/services/app_update_checker.dart';
+import '../features/update/services/play_in_app_update_client.dart';
 import '../features/workout/state/workout_controller.dart';
 import 'root_overlays_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,7 +135,9 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
     final update = await ref.read(appUpdateCheckerProvider).checkForUpdate();
     if (!mounted || update == null || _updatePromptShown) return;
 
-    if (update.updateType == 'OPTIONAL' && !update.maintenanceActive) {
+    if (update.updateType == 'OPTIONAL' &&
+        !update.maintenanceActive &&
+        !update.isDownloaded) {
       try {
         final prefs = await SharedPreferences.getInstance();
         if (!mounted) return;
@@ -248,8 +252,19 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
               ],
               FilledButton(
                 onPressed: () async {
-                  final uri = AppLinkPolicy.parseExternalHttpsUri(
+                  if (update.isPlayManaged) {
+                    await _handlePlayManagedUpdate(
+                      overlayContext: overlayContext,
+                      update: update,
+                      isForce: isForce,
+                    );
+                    return;
+                  }
+
+                  final isIos = !kIsWeb && Platform.isIOS;
+                  final uri = AppUpdateChecker.parseTrustedStoreUri(
                     update.storeUrl,
+                    isIos: isIos,
                   );
                   if (uri != null) {
                     try {
@@ -274,6 +289,72 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
         );
       },
     );
+  }
+
+  Future<void> _handlePlayManagedUpdate({
+    required BuildContext overlayContext,
+    required AppUpdateInfo update,
+    required bool isForce,
+  }) async {
+    final playClient = ref.read(playInAppUpdateClientProvider);
+
+    if (update.isDownloaded) {
+      if (overlayContext.mounted && !isForce) {
+        Navigator.of(overlayContext).pop();
+      }
+      final completed = await playClient.completeFlexibleUpdate();
+      if (!completed) {
+        await _launchTrustedPlayStore(update.storeUrl);
+      }
+      return;
+    }
+
+    if (!isForce && update.flexibleAllowed) {
+      if (overlayContext.mounted) {
+        Navigator.of(overlayContext).pop();
+      }
+      final result = await playClient.startFlexibleUpdate();
+      if (result == PlayUpdateActionResult.success) {
+        await playClient.completeFlexibleUpdate();
+      } else if (result == PlayUpdateActionResult.failed) {
+        await _launchTrustedPlayStore(update.storeUrl);
+      }
+      return;
+    }
+
+    if (update.immediateAllowed) {
+      final result = await playClient.performImmediateUpdate();
+      if (result == PlayUpdateActionResult.failed) {
+        await _launchTrustedPlayStore(update.storeUrl);
+      }
+      if (overlayContext.mounted &&
+          !isForce &&
+          result != PlayUpdateActionResult.failed) {
+        Navigator.of(overlayContext).pop();
+      }
+      return;
+    }
+
+    await _launchTrustedPlayStore(update.storeUrl);
+    if (overlayContext.mounted && !isForce) {
+      Navigator.of(overlayContext).pop();
+    }
+  }
+
+  Future<void> _launchTrustedPlayStore(String rawUrl) async {
+    final uri = AppUpdateChecker.parseTrustedStoreUri(rawUrl, isIos: false);
+    if (uri == null) return;
+    try {
+      await ref.read(externalLinkLauncherProvider).launch(uri);
+    } catch (error, stackTrace) {
+      ref
+          .read(appLoggerProvider)
+          .warning(
+            'Failed to launch Play Store update URL.',
+            error: error,
+            stackTrace: stackTrace,
+          );
+    }
   }
 }
 

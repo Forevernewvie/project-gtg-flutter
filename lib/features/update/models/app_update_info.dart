@@ -9,6 +9,10 @@ final class AppUpdateInfo {
     required this.storeUrl,
     required this.maintenanceActive,
     required this.maintenanceMessage,
+    this.isPlayManaged = false,
+    this.isDownloaded = false,
+    this.flexibleAllowed = false,
+    this.immediateAllowed = false,
   });
 
   final bool updateRequired;
@@ -20,6 +24,10 @@ final class AppUpdateInfo {
   final String storeUrl;
   final bool maintenanceActive;
   final String maintenanceMessage;
+  final bool isPlayManaged;
+  final bool isDownloaded;
+  final bool flexibleAllowed;
+  final bool immediateAllowed;
 
   static AppUpdateInfo? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -41,6 +49,37 @@ final class AppUpdateInfo {
       storeUrl: '${map['storeUrl'] ?? ''}',
       maintenanceActive: _readBool(maintenance?['isActive']),
       maintenanceMessage: '${maintenance?['message'] ?? ''}',
+    );
+  }
+
+  /// Parses the static hosted `docs/version.json` schema (`android` / `ios` entries).
+  ///
+  /// Returns `null` when malformed or when `latestVersionCode <= currentVersionCode`.
+  static AppUpdateInfo? fromHostedManifestJson(
+    Object? raw, {
+    required bool isIos,
+    required int currentVersionCode,
+  }) {
+    if (raw is! Map) return null;
+    final key = isIos ? 'ios' : 'android';
+    final entryRaw = raw[key];
+    if (entryRaw is! Map) return null;
+    final entry = entryRaw.map((k, v) => MapEntry('$k', v));
+
+    final latestCode = _readInt(entry['latestVersionCode']);
+    if (latestCode <= currentVersionCode) return null;
+
+    final forceUpdate = _readBool(entry['forceUpdate']);
+    return AppUpdateInfo(
+      updateRequired: true,
+      updateType: forceUpdate ? 'FORCE' : 'OPTIONAL',
+      latestVersionCode: latestCode,
+      latestVersionName: '${entry['latestVersionName'] ?? ''}'.trim(),
+      title: '',
+      message: '${entry['message'] ?? ''}'.trim(),
+      storeUrl: '${entry['storeUrl'] ?? ''}'.trim(),
+      maintenanceActive: false,
+      maintenanceMessage: '',
     );
   }
 
