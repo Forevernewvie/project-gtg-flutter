@@ -49,5 +49,7 @@ jobs:
           (cd wear_app && flutter test)
 
       - name: Android build (debug apk)
-        run: flutter build apk --debug
+        run: |
+          flutter build apk --debug
+          (cd wear_app && flutter build apk --debug)
 

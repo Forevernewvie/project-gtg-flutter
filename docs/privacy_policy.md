@@ -45,7 +45,7 @@ PROJECT GTG(이하 "앱")는 푸쉬업, 풀업, 딥스 중심의 GTG(Grease The 
 
 ### 2-2. 광고 제공 과정에서 처리될 수 있는 정보
 
-앱은 광고 표시를 위해 Google AdMob SDK를 사용할 수 있습니다. 현재 광고 기능은 **Android 버전에서만 활성화될 수 있으며**, 설정 화면과 전체 기록 화면 하단 배너 영역에서 제한적으로 노출됩니다. 이 경우 Google은 광고 제공, 측정, 품질 개선, 부정 클릭 방지 등을 위해 다음과 같은 정보를 처리할 수 있습니다.
+앱은 광고 표시를 위해 Google AdMob SDK를 사용할 수 있습니다. 현재 광고 기능은 **Android 버전에서만 활성화될 수 있으며**, 홈·캘린더·설정·코치·리마인더·전체 기록 화면 하단 배너 영역에 노출됩니다. 이 경우 Google은 광고 제공, 측정, 품질 개선, 부정 클릭 방지 등을 위해 다음과 같은 정보를 처리할 수 있습니다.
 
 - 광고 식별자(예: Advertising ID)
 - IP 주소
@@ -201,7 +201,7 @@ This information is stored locally on the user's device by default and is not tr
 
 ### 2-2. Information that may be processed for advertising
 
-The app may use the Google AdMob SDK to display ads. At this time, ads may only be enabled in the **Android version** of the app and are limited to banner placements at the bottom of the Settings screen and the All Logs screen. In that case, Google may process information such as the following for ad delivery, measurement, quality improvement, and invalid traffic prevention:
+The app may use the Google AdMob SDK to display ads. At this time, ads may only be enabled in the **Android version** of the app and appear as banner placements at the bottom of the Home, Calendar, Settings, Coach, Reminders, and All Logs screens. In that case, Google may process information such as the following for ad delivery, measurement, quality improvement, and invalid traffic prevention:
 
 - advertising identifiers (for example, Advertising ID)
 - IP address

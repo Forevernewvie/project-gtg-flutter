@@ -140,7 +140,7 @@ shot "android_all_logs.png"
 
 echo "[smoke-android] scan logcat for rendering/runtime errors"
 LOG_DUMP="$("$ADB_BIN" -s "$DEVICE_ID" logcat -d || true)"
-if printf '%s' "$LOG_DUMP" | rg -n "RenderFlex overflowed|EXCEPTION CAUGHT BY RENDERING LIBRARY|Fatal Exception" -S; then
+if printf '%s' "$LOG_DUMP" | grep -Eni "RenderFlex overflowed|EXCEPTION CAUGHT BY RENDERING LIBRARY|Fatal Exception"; then
   echo "[smoke-android] detected potential critical rendering/runtime errors" >&2
   exit 1
 fi

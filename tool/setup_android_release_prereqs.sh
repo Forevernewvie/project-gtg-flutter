@@ -16,7 +16,7 @@ KEY_PROPS_PATH="$ROOT_DIR/android/key.properties"
 
 need_release_env=true
 if [[ -f "$RELEASE_ENV" ]]; then
-  if rg -q '^ADMOB_APP_ID_ANDROID=' "$RELEASE_ENV" && rg -q '^ADMOB_BANNER_UNIT_ID_ANDROID=' "$RELEASE_ENV"; then
+  if grep -Eq '^ADMOB_APP_ID_ANDROID=' "$RELEASE_ENV" && grep -Eq '^ADMOB_BANNER_UNIT_ID_ANDROID=' "$RELEASE_ENV"; then
     need_release_env=false
   fi
 fi

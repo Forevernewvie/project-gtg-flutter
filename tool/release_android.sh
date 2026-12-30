@@ -66,14 +66,35 @@ if [[ "$ADS_ENABLED_DART" == "true" ]]; then
     exit 1
   fi
 
-  # Guardrails: prevent shipping Google test IDs by mistake.
-  if [[ "${ADMOB_APP_ID_ANDROID}" == "ca-app-pub-3940256099942544~3347511713" ]]; then
+  # Guardrails: validate format, reject ANY Google test publisher ID, and match app-ads.txt.
+  if [[ ! "${ADMOB_APP_ID_ANDROID}" =~ ^ca-app-pub-[0-9]{16}~[0-9]+$ ]]; then
+    echo "[release] Invalid ADMOB_APP_ID_ANDROID format."
+    exit 1
+  fi
+  if [[ ! "${ADMOB_BANNER_UNIT_ID_ANDROID}" =~ ^ca-app-pub-[0-9]{16}/[0-9]+$ ]]; then
+    echo "[release] Invalid ADMOB_BANNER_UNIT_ID_ANDROID format."
+    exit 1
+  fi
+  if [[ "${ADMOB_APP_ID_ANDROID}" == ca-app-pub-3940256099942544~* ]]; then
     echo "[release] Refusing to build with Google's TEST AdMob App ID."
     exit 1
   fi
-  if [[ "${ADMOB_BANNER_UNIT_ID_ANDROID}" == "ca-app-pub-3940256099942544/6300978111" ]]; then
+  if [[ "${ADMOB_BANNER_UNIT_ID_ANDROID}" == ca-app-pub-3940256099942544/* ]]; then
     echo "[release] Refusing to build with Google's TEST Banner Ad Unit ID."
     exit 1
+  fi
+  APP_PUB_ID="${ADMOB_APP_ID_ANDROID%%~*}"
+  UNIT_PUB_ID="${ADMOB_BANNER_UNIT_ID_ANDROID%%/*}"
+  if [[ "$APP_PUB_ID" != "$UNIT_PUB_ID" ]]; then
+    echo "[release] ADMOB_APP_ID_ANDROID and ADMOB_BANNER_UNIT_ID_ANDROID publisher IDs do not match."
+    exit 1
+  fi
+  if [[ -f "app-ads.txt" ]]; then
+    PUB_NUM="${APP_PUB_ID#ca-app-pub-}"
+    if ! grep -Eq "^google\.com,[[:space:]]*pub-${PUB_NUM}," "app-ads.txt"; then
+      echo "[release] AdMob publisher pub-${PUB_NUM} does not match app-ads.txt."
+      exit 1
+    fi
   fi
 fi
 
