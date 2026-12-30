@@ -11,7 +11,7 @@ class MockWatchSyncClient implements WatchSyncClient {
   bool shouldThrow = false;
 
   @override
-  Future<void> sendLogSet() async {
+  Future<void> sendLogSet({String? exerciseKey, int? reps}) async {
     if (shouldThrow) {
       throw Exception('Phone disconnected');
     }
