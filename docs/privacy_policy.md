@@ -5,7 +5,7 @@ title: 개인정보 처리방침
 # 개인정보 처리방침 (PROJECT GTG)
 
 시행일: 2026-03-08  
-최종 업데이트: 2026-04-26
+최종 업데이트: 2026-12-30
 
 PROJECT GTG(이하 "앱")는 푸쉬업, 풀업, 딥스 중심의 GTG(Grease The Groove) 운동 기록과 리마인더 기능을 제공하는 로컬 기반 모바일 앱입니다.  
 본 개인정보 처리방침은 앱에서 어떤 정보를 처리하는지, 어떤 외부 서비스가 관여하는지, 사용자가 어떤 선택권을 가지는지 설명합니다.
@@ -95,7 +95,7 @@ PROJECT GTG는 현재 사용자 계정 시스템이나 자체 백엔드를 운�
   - 리마인더 기능을 사용자가 직접 켜는 경우에만 요청합니다.
   - 첫 실행 시 강제로 요청하지 않습니다.
 - 인터넷/네트워크 접근
-  - 광고 로딩 및 외부 정책 페이지 열기에 사용될 수 있습니다.
+  - 광고 로딩, 외부 정책 페이지 열기, 정적 업데이트 정보(`version.json`) 및 Google Play In-App Updates API 확인(운동 기록·개인정보 전송 없음)에 사용될 수 있습니다.
 - 광고 식별자 관련 권한(Android)
   - Google AdMob 동작 과정에서 사용될 수 있습니다.
 - 기타 광고/진단 관련 정보
@@ -161,7 +161,7 @@ PROJECT GTG는 현재 사용자 계정 시스템이나 자체 백엔드를 운�
 # Privacy Policy (PROJECT GTG)
 
 Effective date: 2026-03-08  
-Last updated: 2026-04-26
+Last updated: 2026-12-30
 
 PROJECT GTG ("the App") is a local-first mobile app for logging GTG (Grease The Groove) workouts focused on push-ups, pull-ups, and dips.  
 This Privacy Policy explains what information the App processes, which third-party services may be involved, and what choices users have.
@@ -251,7 +251,7 @@ The app may access the following permissions or device capabilities to provide i
   - requested only if the user explicitly enables reminders
   - not forced on first launch
 - Internet/network access
-  - may be used for loading ads and opening external policy pages
+  - may be used for loading ads, opening external policy pages, and checking the static update manifest (`version.json`) or Google Play In-App Updates API (no workout logs or personal data sent)
 - Advertising identifier-related permission (Android)
   - may be used as part of Google AdMob operation
 - Other ad/diagnostic-related information
