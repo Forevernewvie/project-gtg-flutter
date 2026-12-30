@@ -2,11 +2,16 @@
   "name": "gtg-update-server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/server.js",
+  "engines": {
+    "node": ">=20.11.0"
+  },
   "scripts": {
-    "start": "tsx src/server.ts",
+    "start": "node dist/server.js",
     "dev": "nodemon --exec tsx src/server.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/server.test.ts"
   },
   "keywords": [],
   "author": "",
@@ -22,7 +27,6 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.4.0",
     "nodemon": "^3.1.14",
-    "ts-node": "^10.9.2",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2"
   }
