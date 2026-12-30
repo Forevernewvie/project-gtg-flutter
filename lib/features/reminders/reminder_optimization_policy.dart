@@ -73,6 +73,12 @@ class ReminderOptimizationPolicy {
         !_quietHoursContain(settings, preferredHour)) {
       final start = (preferredHour * 60 - 60).clamp(0, 23 * 60);
       final end = (preferredHour * 60 + 120).clamp(60, 24 * 60 - 1);
+      final alreadyFocused =
+          settings.quietStartMinutes == end &&
+          settings.quietEndMinutes == start;
+      if (alreadyFocused) {
+        return null;
+      }
       return ReminderOptimizationSuggestion(
         kind: ReminderOptimizationKind.preferredTime,
         hour: preferredHour,
@@ -87,11 +93,7 @@ class ReminderOptimizationPolicy {
   }
 
   List<ExerciseLog> _recentLogs(List<ExerciseLog> logs, DateTime now) {
-    final start = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(const Duration(days: 13));
+    final start = DateTime(now.year, now.month, now.day - 13);
     return <ExerciseLog>[
       for (final log in logs)
         if (!log.timestamp.isBefore(start) && !log.timestamp.isAfter(now)) log,

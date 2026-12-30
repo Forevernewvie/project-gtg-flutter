@@ -24,17 +24,23 @@ final class AppUpdateInfo {
   static AppUpdateInfo? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final map = raw.map((key, value) => MapEntry('$key', value));
+    final latestVersion = map['latestVersion'] is Map
+        ? map['latestVersion'] as Map<Object?, Object?>
+        : null;
+    final maintenance = map['maintenance'] is Map
+        ? map['maintenance'] as Map<Object?, Object?>
+        : null;
 
     return AppUpdateInfo(
       updateRequired: _readBool(map['updateRequired']),
       updateType: '${map['updateType'] ?? 'NONE'}',
-      latestVersionCode: _readInt((map['latestVersion'] as Map?)?['code']),
-      latestVersionName: '${(map['latestVersion'] as Map?)?['name'] ?? ''}',
+      latestVersionCode: _readInt(latestVersion?['code']),
+      latestVersionName: '${latestVersion?['name'] ?? ''}',
       title: '${map['title'] ?? ''}',
       message: '${map['message'] ?? ''}',
       storeUrl: '${map['storeUrl'] ?? ''}',
-      maintenanceActive: _readBool((map['maintenance'] as Map?)?['isActive']),
-      maintenanceMessage: '${(map['maintenance'] as Map?)?['message'] ?? ''}',
+      maintenanceActive: _readBool(maintenance?['isActive']),
+      maintenanceMessage: '${maintenance?['message'] ?? ''}',
     );
   }
 

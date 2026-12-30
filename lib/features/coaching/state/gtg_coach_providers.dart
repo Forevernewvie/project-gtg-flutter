@@ -53,7 +53,7 @@ final adaptiveGtgCoachPolicyProvider = Provider<AdaptiveGtgCoachPolicy>((ref) {
   return const AdaptiveGtgCoachPolicy();
 });
 
-/// Returns a local server recommendation using local rules.
+/// Returns a local adaptive recommendation using deterministic rules.
 final adaptiveGtgCoachRecommendationProvider = Provider<GtgCoachRecommendation>(
   (ref) {
     return ref

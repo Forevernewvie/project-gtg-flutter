@@ -210,16 +210,26 @@ class _ReminderSettingsScreenState
         content: Text(l10n.permissionDenied),
         action: SnackBarAction(
           label: l10n.openSettings,
-          onPressed: () {
+          onPressed: () async {
             try {
-              AppSettings.openAppSettings(type: AppSettingsType.notification);
+              await AppSettings.openAppSettings(
+                type: AppSettingsType.notification,
+              );
             } catch (error, stackTrace) {
               _logger.warning(
                 _openAppSettingsFallbackLog,
                 error: error,
                 stackTrace: stackTrace,
               );
-              AppSettings.openAppSettings();
+              try {
+                await AppSettings.openAppSettings();
+              } catch (fallbackError, fallbackStack) {
+                _logger.warning(
+                  _openAppSettingsFallbackLog,
+                  error: fallbackError,
+                  stackTrace: fallbackStack,
+                );
+              }
             }
           },
         ),

@@ -1,8 +1,9 @@
 import '../../core/date_utils.dart';
 import '../../core/models/exercise_log.dart';
 import '../../core/models/user_preferences.dart';
-import 'models/gtg_coach_recommendation.dart';
 import 'gtg_coach_policy.dart';
+import 'gtg_retention_policy.dart';
+import 'models/gtg_coach_recommendation.dart';
 
 /// Local rule engine that mirrors the shape of server-generated coach guidance.
 final class AdaptiveGtgCoachPolicy {
@@ -18,30 +19,23 @@ final class AdaptiveGtgCoachPolicy {
       logs: logs,
       now: now,
     );
-    final recentVolume = _volumeBetween(
-      logs,
-      startOfDay(now).subtract(const Duration(days: 6)),
-      now,
-      preferences,
+    final recentWindow = buildCoachVolumeWindow(
+      logs: logs,
+      preferences: preferences,
+      now: now,
     );
-    final previousVolume = _volumeBetween(
-      logs,
-      startOfDay(now).subtract(const Duration(days: 13)),
-      startOfDay(now).subtract(const Duration(days: 7)),
-      preferences,
-    );
-    final quietDays = _quietDays(logs, now, preferences);
+    final quietDays = countQuietDays(logs, now, preferences);
 
     final intensity = _intensity(
-      recentVolume: recentVolume,
-      previousVolume: previousVolume,
+      recentVolume: recentWindow.recentVolume,
+      previousVolume: recentWindow.previousVolume,
       quietDays: quietDays,
       retestDue: summary.retestDue,
     );
     final recommendedSets = _recommendedSets(summary.dailySetTarget, intensity);
-    final recommendedReps = summary.recommendedReps <= 0
-        ? 1
-        : summary.recommendedReps;
+    final recommendedReps = summary.recommendedReps > 0
+        ? summary.recommendedReps
+        : (GtgRetentionPolicy.defaultReps[preferences.primaryExercise] ?? 5);
 
     return GtgCoachRecommendation(
       exerciseType: preferences.primaryExercise,
@@ -58,29 +52,39 @@ final class AdaptiveGtgCoachPolicy {
     );
   }
 
-  int _volumeBetween(
-    List<ExerciseLog> logs,
-    DateTime start,
-    DateTime end,
-    UserPreferences preferences,
-  ) {
-    var total = 0;
+  /// Computes non-overlapping 7-day calendar windows using half-open intervals
+  /// so day `-7` is never dropped and DST transitions never shift boundaries.
+  static ({int recentVolume, int previousVolume}) buildCoachVolumeWindow({
+    required List<ExerciseLog> logs,
+    required UserPreferences preferences,
+    required DateTime now,
+  }) {
+    final todayStart = startOfDay(now);
+    final recentStart = addCalendarDays(todayStart, -6);
+    final previousStart = addCalendarDays(todayStart, -13);
+    final nowExclusive = now.add(const Duration(microseconds: 1));
+
+    var recentVolume = 0;
+    var previousVolume = 0;
     for (final log in logs) {
       if (log.type != preferences.primaryExercise) continue;
-      if (log.timestamp.isBefore(start) || log.timestamp.isAfter(end)) continue;
-      total += log.reps;
+      if (isInRange(log.timestamp, recentStart, nowExclusive)) {
+        recentVolume += log.reps;
+      } else if (isInRange(log.timestamp, previousStart, recentStart)) {
+        previousVolume += log.reps;
+      }
     }
-    return total;
+    return (recentVolume: recentVolume, previousVolume: previousVolume);
   }
 
-  int _quietDays(
+  static int countQuietDays(
     List<ExerciseLog> logs,
     DateTime now,
     UserPreferences preferences,
   ) {
     final today = startOfDay(now);
     for (var offset = 0; offset < 14; offset++) {
-      final day = today.subtract(Duration(days: offset));
+      final day = addCalendarDays(today, -offset);
       final hasLog = logs.any(
         (log) =>
             log.type == preferences.primaryExercise &&
@@ -98,6 +102,9 @@ final class AdaptiveGtgCoachPolicy {
     required bool retestDue,
   }) {
     if (quietDays >= 3 || retestDue) return GtgCoachIntensity.recover;
+    if (previousVolume > 0 && recentVolume <= 0) {
+      return GtgCoachIntensity.recover;
+    }
     if (previousVolume > 0 && recentVolume >= (previousVolume * 1.25)) {
       return GtgCoachIntensity.maintain;
     }

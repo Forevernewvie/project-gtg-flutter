@@ -19,7 +19,6 @@ class ReminderPlanner {
     final maxPerDay = settings.maxPerDay.clamp(1, 64);
     final totalLimit = maxTotalCount.clamp(1, 64);
 
-    final startOfToday = DateTime(now.year, now.month, now.day);
     final nowMinutes = now.hour * 60 + now.minute;
 
     final allPlanned = <DateTime>[];
@@ -27,7 +26,7 @@ class ReminderPlanner {
     for (var dayOffset = 0; dayOffset < maxDays; dayOffset++) {
       if (allPlanned.length >= totalLimit) break;
 
-      final dayStart = startOfToday.add(Duration(days: dayOffset));
+      final dayStart = DateTime(now.year, now.month, now.day + dayOffset);
       final startMinutes = dayOffset == 0 ? nowMinutes : -1;
       final remainingSlots = totalLimit - allPlanned.length;
       final dayMax = remainingSlots < maxPerDay ? remainingSlots : maxPerDay;
@@ -81,7 +80,7 @@ class ReminderPlanner {
     }
 
     final plannedTomorrow = _planForDay(
-      dayStart: startOfToday.add(const Duration(days: 1)),
+      dayStart: DateTime(now.year, now.month, now.day + 1),
       startMinutesExclusive: -1, // start from midnight boundary
       intervalMinutes: interval,
       maxCount: maxPerDay,
@@ -108,7 +107,13 @@ class ReminderPlanner {
 
     final planned = <DateTime>[];
     while (nextMinutes < 24 * 60 && planned.length < maxCount) {
-      final candidate = dayStart.add(Duration(minutes: nextMinutes));
+      final candidate = DateTime(
+        dayStart.year,
+        dayStart.month,
+        dayStart.day,
+        nextMinutes ~/ 60,
+        nextMinutes % 60,
+      );
       if (!_isInQuietTime(candidate, settings)) {
         planned.add(candidate);
       }

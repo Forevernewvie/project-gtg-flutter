@@ -35,25 +35,34 @@ class _FakeBuildInfoReader implements AppBuildInfoReader {
 }
 
 void main() {
-  test('returns update info correctly parsed', () async {
+  const fakeBuildInfo = _FakeBuildInfoReader(
+    AppBuildInfo(
+      versionName: '1.0.0',
+      versionCode: 3,
+      packageName: 'com.forevernewvie.projectgtg',
+    ),
+  );
+
+  test('returns update info correctly parsed when configured', () async {
     final checker = AppUpdateChecker(
-      buildInfoReader: const _FakeBuildInfoReader(
-        AppBuildInfo(
-          versionName: '1.0.0',
-          versionCode: 3,
-          packageName: 'com.forevernewvie.projectgtg',
-        ),
-      ),
+      buildInfoReader: fakeBuildInfo,
       logger: _FakeLogger(),
-      loadJson: (_) async => <String, Object?>{
-        'updateRequired': true,
-        'updateType': 'FORCE',
-        'latestVersion': {'code': 4, 'name': '1.0.1'},
-        'title': 'New Update',
-        'message': 'Please update',
-        'storeUrl':
-            'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
-        'maintenance': {'isActive': false, 'message': ''},
+      baseUrlOverride: 'https://updates.example.com',
+      skipInDebug: false,
+      loadJson: (uri) async {
+        expect(uri.host, 'updates.example.com');
+        expect(uri.path, '/api/v1/check-update');
+        expect(uri.queryParameters['versionCode'], '3');
+        return <String, Object?>{
+          'updateRequired': true,
+          'updateType': 'FORCE',
+          'latestVersion': {'code': 4, 'name': '1.0.1'},
+          'title': 'New Update',
+          'message': 'Please update',
+          'storeUrl':
+              'https://play.google.com/store/apps/details?id=com.forevernewvie.projectgtg',
+          'maintenance': {'isActive': false, 'message': ''},
+        };
       },
     );
 
@@ -64,5 +73,59 @@ void main() {
     expect(update.latestVersionName, '1.0.1');
     expect(update.updateType, 'FORCE');
     expect(update.updateRequired, isTrue);
+  });
+
+  test('skips update check when base URL is not configured', () async {
+    final logger = _FakeLogger();
+    final checker = AppUpdateChecker(
+      buildInfoReader: fakeBuildInfo,
+      logger: logger,
+      baseUrlOverride: '',
+      skipInDebug: false,
+      loadJson: (_) async => throw StateError('must not fetch'),
+    );
+
+    expect(await checker.checkForUpdate(), isNull);
+    expect(logger.infos, contains(AppUpdateChecker.skippedUnconfiguredLog));
+  });
+
+  test('rejects non-HTTPS storeUrl in update response', () async {
+    final logger = _FakeLogger();
+    final checker = AppUpdateChecker(
+      buildInfoReader: fakeBuildInfo,
+      logger: logger,
+      baseUrlOverride: 'https://updates.example.com',
+      skipInDebug: false,
+      loadJson: (_) async => <String, Object?>{
+        'updateRequired': true,
+        'updateType': 'FORCE',
+        'latestVersion': {'code': 4, 'name': '1.0.1'},
+        'storeUrl': 'javascript:alert(1)',
+        'maintenance': {'isActive': false, 'message': ''},
+      },
+    );
+
+    expect(await checker.checkForUpdate(), isNull);
+    expect(logger.warnings, contains(AppUpdateChecker.invalidStoreUrlLog));
+  });
+
+  test('tolerates malformed nested fields without throwing', () async {
+    final checker = AppUpdateChecker(
+      buildInfoReader: fakeBuildInfo,
+      logger: _FakeLogger(),
+      baseUrlOverride: 'https://updates.example.com',
+      skipInDebug: false,
+      loadJson: (_) async => <String, Object?>{
+        'updateRequired': false,
+        'updateType': 'NONE',
+        'latestVersion': '1.2.3',
+        'maintenance': false,
+      },
+    );
+
+    final update = await checker.checkForUpdate();
+    expect(update, isNotNull);
+    expect(update!.latestVersionCode, 0);
+    expect(update.maintenanceActive, isFalse);
   });
 }

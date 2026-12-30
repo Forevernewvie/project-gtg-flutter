@@ -1,61 +1,102 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
+
 import '../../../core/logging/app_logger.dart';
 import '../../../core/logging/logger_provider.dart';
-import '../../workout/state/workout_controller.dart';
 import '../../../core/models/exercise_type.dart';
+import '../../coaching/state/gtg_coach_providers.dart';
+import '../../workout/state/workout_controller.dart';
+
+typedef WatchLogHandler = Future<void> Function(ExerciseType type, int reps);
 
 class WatchSyncService {
-  final WatchConnectivity _watch;
-  final AppLogger _logger;
-  final WorkoutController _workoutController;
-  StreamSubscription<Map<String, dynamic>>? _messageSubscription;
-
   WatchSyncService({
     required WatchConnectivity watch,
     required AppLogger logger,
-    required WorkoutController workoutController,
+    required WatchLogHandler onLogSet,
+    required ExerciseType Function() readPrimaryExercise,
+    required int Function() readRecommendedReps,
   }) : _watch = watch,
        _logger = logger,
-       _workoutController = workoutController;
+       _onLogSet = onLogSet,
+       _readPrimaryExercise = readPrimaryExercise,
+       _readRecommendedReps = readRecommendedReps;
+
+  final WatchConnectivity _watch;
+  final AppLogger _logger;
+  final WatchLogHandler _onLogSet;
+  final ExerciseType Function() _readPrimaryExercise;
+  final int Function() _readRecommendedReps;
+  StreamSubscription<Map<String, dynamic>>? _messageSubscription;
 
   void initialize() {
+    _messageSubscription?.cancel();
     _logger.info(
       'WatchSyncService: Initializing watch connectivity listener...',
     );
-    _messageSubscription = _watch.messageStream.listen(_onMessageReceived);
+    _messageSubscription = _watch.messageStream.listen(
+      (message) => unawaited(_onMessageReceived(message)),
+      onError: (Object error, StackTrace stackTrace) {
+        _logger.warning(
+          'WatchSyncService: Watch message stream error',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+    );
+  }
+
+  Future<void> syncRhythmContext(List<bool> last7DaysActive) async {
+    try {
+      await _watch.updateApplicationContext(<String, dynamic>{
+        'rhythm_7d': last7DaysActive,
+        'active_days_7d': last7DaysActive.where((d) => d).length,
+      });
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'WatchSyncService: Failed to push rhythm context to watch',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   void dispose() {
     _messageSubscription?.cancel();
+    _messageSubscription = null;
   }
 
-  void _onMessageReceived(Map<String, dynamic> message) {
+  Future<void> _onMessageReceived(Map<String, dynamic> message) async {
     _logger.info('WatchSyncService: Received message from watch: $message');
     try {
       final action = message['action'];
-      if (action == 'log_set') {
-        final exerciseKey = message['exercise_key'] as String?;
-        // Fallback to pushUp if not specified
-        final exerciseType = exerciseKey != null
-            ? ExerciseType.values.firstWhere(
-                (e) => e.key == exerciseKey,
-                orElse: () => ExerciseType.pushUp,
-              )
-            : ExerciseType.pushUp;
+      if (action != 'log_set') return;
 
-        // Log exactly 1 set since it's a +1 button
-        _workoutController.addLog(exerciseType, 1);
-        _logger.info(
-          'WatchSyncService: Logged 1 set of $exerciseType from Watch',
-        );
-      }
-    } catch (e, st) {
+      final rawExerciseKey = message['exercise_key'];
+      final exerciseType = rawExerciseKey is String && rawExerciseKey.isNotEmpty
+          ? ExerciseType.values.firstWhere(
+              (e) => e.key == rawExerciseKey,
+              orElse: _readPrimaryExercise,
+            )
+          : _readPrimaryExercise();
+
+      final rawReps = message['reps'];
+      final fallbackReps = _readRecommendedReps();
+      final reps = rawReps is num
+          ? rawReps.toInt().clamp(1, 200)
+          : (fallbackReps > 0 ? fallbackReps : 1);
+
+      await _onLogSet(exerciseType, reps);
+      _logger.info(
+        'WatchSyncService: Logged 1 set ($reps reps) of $exerciseType from Watch',
+      );
+    } catch (error, stackTrace) {
       _logger.warning(
         'WatchSyncService: Failed to process watch message',
-        error: e,
-        stackTrace: st,
+        error: error,
+        stackTrace: stackTrace,
       );
     }
   }
@@ -64,12 +105,15 @@ class WatchSyncService {
 final watchSyncServiceProvider = Provider<WatchSyncService>((ref) {
   final service = WatchSyncService(
     watch: WatchConnectivity(),
-    logger: ref.read(appLoggerProvider),
-    workoutController: ref.read(workoutControllerProvider.notifier),
+    logger: ref.watch(appLoggerProvider),
+    onLogSet: (type, reps) =>
+        ref.read(workoutControllerProvider.notifier).addLog(type, reps),
+    readPrimaryExercise: () =>
+        ref.read(userPreferencesValueProvider).primaryExercise,
+    readRecommendedReps: () =>
+        ref.read(gtgCoachSummaryProvider).recommendedReps,
   );
 
-  // Register to dispose when provider is destroyed
   ref.onDispose(service.dispose);
-
   return service;
 });

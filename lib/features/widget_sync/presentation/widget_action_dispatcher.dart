@@ -22,8 +22,14 @@ Future<void> backgroundCallback(Uri? uri) async {
 
     if (typeStr == null || repsStr == null) return;
 
+    final validKeys = ExerciseType.values.map((e) => e.key).toSet();
+    if (!validKeys.contains(typeStr)) return;
+
+    final parsedReps = int.tryParse(repsStr);
+    if (parsedReps == null || parsedReps <= 0 || parsedReps > 200) return;
+
     final type = ExerciseTypeX.fromKey(typeStr);
-    final reps = int.tryParse(repsStr) ?? 1;
+    final reps = parsedReps;
 
     // 1. Initialize DB in background isolate
     final directoryProvider = DefaultDirectoryProvider();
@@ -43,9 +49,9 @@ Future<void> backgroundCallback(Uri? uri) async {
         await isar.exerciseLogEntitys.put(newLog);
       });
 
-      // 3. Re-calculate today's total for the widget (simple query)
+      // 3. Re-calculate today's total using calendar-day boundaries (DST safe)
       final startOfDay = DateTime(now.year, now.month, now.day);
-      final endOfDay = startOfDay.add(const Duration(days: 1));
+      final endOfDay = DateTime(now.year, now.month, now.day + 1);
 
       // Isar doesn't support complex aggregations natively, so we fetch today's logs for this type
       final todayLogs = await isar.exerciseLogEntitys

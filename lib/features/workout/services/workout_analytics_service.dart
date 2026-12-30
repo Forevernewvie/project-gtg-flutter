@@ -39,7 +39,7 @@ class WorkoutAnalyticsService {
   /// Aggregates totals for a single day keyed by exercise.
   Map<ExerciseType, int> totalsForDay(List<ExerciseLog> logs, DateTime day) {
     final start = startOfDay(day);
-    final end = start.add(const Duration(days: 1));
+    final end = addCalendarDays(start, 1);
     return _totalsInRange(logs, start, end);
   }
 
@@ -49,7 +49,7 @@ class WorkoutAnalyticsService {
     DateTime dayInWeek,
   ) {
     final start = startOfWeek(dayInWeek);
-    final end = start.add(const Duration(days: 7));
+    final end = addCalendarDays(start, 7);
     return _totalsInRange(logs, start, end);
   }
 

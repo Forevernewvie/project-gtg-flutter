@@ -27,7 +27,10 @@ class GtgApp extends ConsumerStatefulWidget {
 }
 
 class _GtgAppState extends ConsumerState<GtgApp> {
-  late final GoRouter _router = createRouter();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>(
+    debugLabel: 'root',
+  );
+  late final GoRouter _router = createRouter(navigatorKey: _navigatorKey);
   late final ThemeData _darkTheme = GtgTheme.dark();
 
   @override
@@ -37,6 +40,12 @@ class _GtgAppState extends ConsumerState<GtgApp> {
     if (!Env.isTestRuntime) {
       ref.read(watchSyncServiceProvider).initialize();
     }
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
   }
 
   @override
@@ -55,7 +64,10 @@ class _GtgAppState extends ConsumerState<GtgApp> {
       themeMode: ThemeMode.dark,
       routerConfig: _router,
       builder: (context, child) {
-        return RootOverlays(child: child ?? const SizedBox.shrink());
+        return RootOverlays(
+          navigatorKey: _navigatorKey,
+          child: child ?? const SizedBox.shrink(),
+        );
       },
     );
   }

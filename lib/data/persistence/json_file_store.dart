@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:uuid/uuid.dart';
+
 import '../../core/logging/app_logger.dart';
 import 'directory_provider.dart';
 import 'persistence_constants.dart';
@@ -14,6 +16,8 @@ class JsonFileStore {
   }) : _directoryProvider = directoryProvider,
        _logger = logger,
        _nowProvider = nowProvider ?? DateTime.now;
+
+  static const Uuid _uuid = Uuid();
 
   final DirectoryProvider _directoryProvider;
   final AppLogger _logger;
@@ -38,19 +42,17 @@ class JsonFileStore {
     }
   }
 
-  /// Writes [payload] to [fileName] using a temporary file + rename strategy.
+  /// Writes [payload] to [fileName] using a unique temporary file + atomic rename.
   Future<void> writeJson(String fileName, Object payload) async {
     final file = await _resolveFile(fileName);
-    final tmp = File('${file.path}${PersistenceConstants.temporarySuffix}');
+    final tmp = File(
+      '${file.path}.${_uuid.v4()}${PersistenceConstants.temporarySuffix}',
+    );
     final encoded = const JsonEncoder.withIndent('  ').convert(payload);
 
     try {
       await tmp.writeAsString(encoded, flush: true);
-
-      if (await file.exists()) {
-        await file.delete();
-      }
-
+      // POSIX rename atomically replaces the target file without a deletion gap.
       await tmp.rename(file.path);
     } catch (error, stackTrace) {
       _logger.error(
@@ -60,8 +62,12 @@ class JsonFileStore {
       );
       rethrow;
     } finally {
-      if (await tmp.exists()) {
-        await tmp.delete();
+      try {
+        if (await tmp.exists()) {
+          await tmp.delete();
+        }
+      } catch (_) {
+        // Avoid masking the original write error during best-effort cleanup.
       }
     }
   }

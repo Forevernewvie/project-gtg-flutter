@@ -33,7 +33,8 @@ class UserPreferencesController extends AsyncNotifier<UserPreferences> {
     int? primaryExerciseMaxReps,
     DateTime? primaryExerciseLastMaxTestedAt,
   }) async {
-    final current = state.asData?.value ?? UserPreferences.defaults;
+    final previous = state;
+    final current = previous.asData?.value ?? UserPreferences.defaults;
     final updated = current.copyWith(
       hasCompletedOnboarding: true,
       primaryExercise: primaryExercise,
@@ -47,6 +48,9 @@ class UserPreferencesController extends AsyncNotifier<UserPreferences> {
     try {
       await _repository.saveUserPreferences(updated);
     } catch (error, stackTrace) {
+      if (ref.mounted) {
+        state = previous;
+      }
       _logger.error(
         'Failed to persist user preferences.',
         error: error,
@@ -63,7 +67,8 @@ class UserPreferencesController extends AsyncNotifier<UserPreferences> {
     DateTime? lastMaxTestedAt,
     bool clearLastMaxTestedAt = false,
   }) async {
-    final current = state.asData?.value ?? UserPreferences.defaults;
+    final previous = state;
+    final current = previous.asData?.value ?? UserPreferences.defaults;
     final updated = current.copyWith(
       primaryExerciseMaxReps: maxReps,
       primaryExerciseDailySetTarget: dailySetTarget,
@@ -76,6 +81,9 @@ class UserPreferencesController extends AsyncNotifier<UserPreferences> {
     try {
       await _repository.saveUserPreferences(updated);
     } catch (error, stackTrace) {
+      if (ref.mounted) {
+        state = previous;
+      }
       _logger.error(
         'Failed to persist GTG coaching preferences.',
         error: error,

@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_link_policy.dart';
 import '../core/env.dart';
 import '../core/external_link_launcher.dart';
 import '../core/gtg_gradients.dart';
+import '../core/logging/logger_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../features/onboarding/state/user_preferences_controller.dart';
 import '../features/reminders/state/reminder_controller.dart';
 import '../features/update/models/app_update_info.dart';
 import '../features/update/services/app_update_checker.dart';
+import '../features/workout/state/workout_controller.dart';
 import 'root_overlays_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,10 +21,12 @@ class RootOverlays extends ConsumerStatefulWidget {
   const RootOverlays({
     super.key,
     required this.child,
+    this.navigatorKey,
     this.environmentOverride,
   });
 
   final Widget child;
+  final GlobalKey<NavigatorState>? navigatorKey;
   final RootOverlayEnvironment? environmentOverride;
 
   @override
@@ -30,6 +35,7 @@ class RootOverlays extends ConsumerStatefulWidget {
 
 class _RootOverlaysState extends ConsumerState<RootOverlays>
     with WidgetsBindingObserver {
+  static const String _snoozeKey = 'update_snooze_until';
   Timer? _timer;
   bool _showSplash = true;
   bool _overlayChecksActivated = false;
@@ -82,7 +88,8 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
       return;
     }
 
-    // Keep reminders in sync when users change permissions in iOS Settings.
+    // Reload logs in case a background widget tap inserted new rows, then sync reminders.
+    ref.invalidate(workoutControllerProvider);
     unawaited(ref.read(reminderControllerProvider.notifier).onAppForeground());
   }
 
@@ -99,7 +106,7 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
         : ref.watch(userPreferencesControllerProvider);
     final prefsReady = prefsAsync?.hasValue ?? false;
     if (!_showSplash && prefsReady) {
-      _scheduleUpdateCheck(context);
+      _scheduleUpdateCheck();
     }
 
     return Stack(
@@ -110,39 +117,57 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
     );
   }
 
-  void _scheduleUpdateCheck(BuildContext context) {
+  void _scheduleUpdateCheck() {
     if (_updateCheckScheduled || _updatePromptShown) return;
     if (_environment.isTestRuntime || _environment.uiTesting) return;
 
     _updateCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-
-      final update = await ref.read(appUpdateCheckerProvider).checkForUpdate();
-      if (!mounted || update == null || _updatePromptShown) return;
-
-      // 선택(OPTIONAL) 업데이트의 경우 스누즈(Snooze) 체크
-      if (update.updateType == 'OPTIONAL' && !update.maintenanceActive) {
-        final prefs = await SharedPreferences.getInstance();
-        final snoozeUntil = prefs.getInt('update_snooze_until') ?? 0;
-        final now = DateTime.now().millisecondsSinceEpoch;
-        if (now < snoozeUntil) {
-          return; // 하루 지나기 전이면 팝업 생략
-        }
-      }
-
-      _updatePromptShown = true;
-      await _showUpdatePrompt(update);
+      await _checkAndShowUpdate();
     });
+  }
+
+  Future<void> _checkAndShowUpdate() async {
+    if (!mounted) return;
+
+    final update = await ref.read(appUpdateCheckerProvider).checkForUpdate();
+    if (!mounted || update == null || _updatePromptShown) return;
+
+    if (update.updateType == 'OPTIONAL' && !update.maintenanceActive) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (!mounted) return;
+        final snoozeUntil = prefs.getInt(_snoozeKey) ?? 0;
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (now < snoozeUntil) return;
+      } catch (error, stackTrace) {
+        ref
+            .read(appLoggerProvider)
+            .warning(
+              'Failed to read update snooze preference.',
+              error: error,
+              stackTrace: stackTrace,
+            );
+      }
+    }
+
+    if (!mounted || _updatePromptShown) return;
+    _updatePromptShown = true;
+    await _showUpdatePrompt(update);
   }
 
   Future<void> _showUpdatePrompt(AppUpdateInfo update) async {
     if (!mounted) return;
 
-    final dialogContext = context;
+    // MaterialApp.router's builder sits above the Navigator; use navigatorKey.
+    final dialogContext = widget.navigatorKey?.currentContext ?? context;
+    if (!dialogContext.mounted || Navigator.maybeOf(dialogContext) == null) {
+      _updatePromptShown = false;
+      return;
+    }
+
     final l10n = AppLocalizations.of(dialogContext)!;
 
-    // 1. 점검 모드 체크
     if (update.maintenanceActive) {
       await showDialog<void>(
         context: dialogContext,
@@ -150,12 +175,22 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
         builder: (overlayContext) => PopScope(
           canPop: false,
           child: AlertDialog(
-            title: const Text('시스템 점검 안내'),
+            title: Text(l10n.appMaintenanceTitle),
             content: Text(
               update.maintenanceMessage.isEmpty
-                  ? '서버 점검 중입니다.'
+                  ? l10n.appMaintenanceBody
                   : update.maintenanceMessage,
             ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () {
+                  Navigator.of(overlayContext).pop();
+                  _updatePromptShown = false;
+                  unawaited(_checkAndShowUpdate());
+                },
+                child: Text(l10n.appMaintenanceRetry),
+              ),
+            ],
           ),
         ),
       );
@@ -166,7 +201,6 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
 
     final isForce = update.updateType == 'FORCE';
 
-    // 2. 강제 및 선택 업데이트 팝업
     await showDialog<void>(
       context: dialogContext,
       barrierDismissible: !isForce,
@@ -186,16 +220,26 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
               if (!isForce) ...[
                 TextButton(
                   onPressed: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    final snoozeTime = DateTime.now()
-                        .add(const Duration(hours: 24))
-                        .millisecondsSinceEpoch;
-                    await prefs.setInt('update_snooze_until', snoozeTime);
+                    try {
+                      final prefs = await SharedPreferences.getInstance();
+                      final snoozeTime = DateTime.now()
+                          .add(const Duration(hours: 24))
+                          .millisecondsSinceEpoch;
+                      await prefs.setInt(_snoozeKey, snoozeTime);
+                    } catch (error, stackTrace) {
+                      ref
+                          .read(appLoggerProvider)
+                          .warning(
+                            'Failed to save update snooze preference.',
+                            error: error,
+                            stackTrace: stackTrace,
+                          );
+                    }
                     if (overlayContext.mounted) {
                       Navigator.of(overlayContext).pop();
                     }
                   },
-                  child: const Text('오늘 하루 보지 않기'),
+                  child: Text(l10n.appUpdateSnoozeToday),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(overlayContext).pop(),
@@ -204,9 +248,21 @@ class _RootOverlaysState extends ConsumerState<RootOverlays>
               ],
               FilledButton(
                 onPressed: () async {
-                  final uri = Uri.tryParse(update.storeUrl);
+                  final uri = AppLinkPolicy.parseExternalHttpsUri(
+                    update.storeUrl,
+                  );
                   if (uri != null) {
-                    await ref.read(externalLinkLauncherProvider).launch(uri);
+                    try {
+                      await ref.read(externalLinkLauncherProvider).launch(uri);
+                    } catch (error, stackTrace) {
+                      ref
+                          .read(appLoggerProvider)
+                          .warning(
+                            'Failed to launch update store URL.',
+                            error: error,
+                            stackTrace: stackTrace,
+                          );
+                    }
                   }
                   if (!overlayContext.mounted || isForce) return;
                   Navigator.of(overlayContext).pop();

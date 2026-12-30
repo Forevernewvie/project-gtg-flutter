@@ -43,12 +43,18 @@ final activeDaysLast14Provider = Provider<int>((ref) {
   if (logs.isEmpty) return 0;
 
   final now = ref.watch(clockProvider).now();
-  final start = startOfDay(now).subtract(const Duration(days: 13));
+  final start = addCalendarDays(startOfDay(now), -13);
   final days = <int>{};
 
   for (final log in logs) {
     if (!log.timestamp.isBefore(start) && !log.timestamp.isAfter(now)) {
-      days.add(startOfDay(log.timestamp).millisecondsSinceEpoch);
+      days.add(
+        DateTime.utc(
+          log.timestamp.year,
+          log.timestamp.month,
+          log.timestamp.day,
+        ).millisecondsSinceEpoch,
+      );
     }
   }
 

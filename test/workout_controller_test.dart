@@ -74,12 +74,30 @@ void main() {
       expect(after.logs.single.type, ExerciseType.pushUp);
       expect(after.logs.single.reps, 1);
       expect(after.logs.single.timestamp, fixedNow);
-      expect(after.logs.single.id, fixedNow.microsecondsSinceEpoch.toString());
+      expect(
+        after.logs.single.id,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
+
+      // Adding another log at the exact same timestamp must generate a distinct id.
+      await container
+          .read(workoutControllerProvider.notifier)
+          .addLog(ExerciseType.pushUp, 5);
+      final afterSecond = container
+          .read(workoutControllerProvider)
+          .asData!
+          .value;
+      expect(afterSecond.logs, hasLength(2));
+      expect(afterSecond.logs[0].id, isNot(afterSecond.logs[1].id));
 
       final persisted = await repository.loadLogs();
-      expect(persisted, hasLength(1));
-      expect(persisted.single.reps, 1);
-      expect(persisted.single.timestamp, fixedNow);
+      expect(persisted, hasLength(2));
+      expect(persisted.first.reps, 1);
+      expect(persisted.first.timestamp, fixedNow);
     },
   );
 

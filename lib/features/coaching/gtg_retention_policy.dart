@@ -92,9 +92,11 @@ class GtgRetentionPolicy {
     for (final log in logs) {
       if (log.timestamp.isAfter(now)) continue;
       final day = startOfDay(log.timestamp);
-      if (!today.difference(day).isNegative &&
-          today.difference(day).inDays < 14) {
-        days.add(day.millisecondsSinceEpoch);
+      final diffDays = calendarDaysBetween(day, today);
+      if (diffDays >= 0 && diffDays < 14) {
+        days.add(
+          DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch,
+        );
       }
       if (day.isBefore(today) &&
           (latestBeforeToday == null || day.isAfter(latestBeforeToday))) {
@@ -103,13 +105,13 @@ class GtgRetentionPolicy {
     }
 
     final activeDaysLast7 = days.where((millis) {
-      final day = DateTime.fromMillisecondsSinceEpoch(millis);
-      return today.difference(day).inDays < 7;
+      final day = DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+      return calendarDaysBetween(day, today) < 7;
     }).length;
 
     final missedDaysSinceLastLog = latestBeforeToday == null
         ? 0
-        : (today.difference(latestBeforeToday).inDays - 1).clamp(0, 365);
+        : (calendarDaysBetween(latestBeforeToday, today) - 1).clamp(0, 365);
 
     return GtgRhythmSummary(
       activeDaysLast7: activeDaysLast7,

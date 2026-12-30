@@ -51,13 +51,21 @@ class SettingsActionService {
       return PrivacyPolicyLaunchResult.invalidUrl;
     }
 
-    final ok = await _linkLauncher.launch(uri);
-    if (!ok) {
-      _logger.warning(failedPrivacyLaunchLog);
+    try {
+      final ok = await _linkLauncher.launch(uri);
+      if (!ok) {
+        _logger.warning(failedPrivacyLaunchLog);
+        return PrivacyPolicyLaunchResult.launchFailed;
+      }
+      return PrivacyPolicyLaunchResult.opened;
+    } catch (error, stackTrace) {
+      _logger.warning(
+        failedPrivacyLaunchLog,
+        error: error,
+        stackTrace: stackTrace,
+      );
       return PrivacyPolicyLaunchResult.launchFailed;
     }
-
-    return PrivacyPolicyLaunchResult.opened;
   }
 
   Future<AdPrivacyChoicesResult> openAdPrivacyChoices() async {
@@ -65,13 +73,21 @@ class SettingsActionService {
       return AdPrivacyChoicesResult.unavailable;
     }
 
-    final ok = await _adPrivacyManager.showPrivacyOptionsForm();
-    if (!ok) {
-      _logger.warning(failedAdPrivacyChoicesLog);
+    try {
+      final ok = await _adPrivacyManager.showPrivacyOptionsForm();
+      if (!ok) {
+        _logger.warning(failedAdPrivacyChoicesLog);
+        return AdPrivacyChoicesResult.launchFailed;
+      }
+      return AdPrivacyChoicesResult.opened;
+    } catch (error, stackTrace) {
+      _logger.warning(
+        failedAdPrivacyChoicesLog,
+        error: error,
+        stackTrace: stackTrace,
+      );
       return AdPrivacyChoicesResult.launchFailed;
     }
-
-    return AdPrivacyChoicesResult.opened;
   }
 
   /// Persists a theme preference change while logging failures through one policy entrypoint.

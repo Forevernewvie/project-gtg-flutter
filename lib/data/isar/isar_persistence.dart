@@ -20,22 +20,30 @@ class IsarPersistence {
     await _database.open();
   }
 
-  /// Checks whether migration already ran for the current schema version.
+  /// Checks whether Isar already contains initialized user data so future
+  /// storageVersion bumps never wipe newer Isar data with stale legacy JSON.
   Future<bool> hasMigrationMarker() async {
     final isar = await _database.open();
     final prefs = await isar.userPreferencesEntitys.get(
       PersistenceConstants.singletonEntityId,
     );
-    return prefs?.storageVersion == PersistenceConstants.currentStorageVersion;
+    return prefs != null && prefs.storageVersion >= 1;
   }
 
-  /// Imports legacy data into Isar in one transaction and marks migration done.
+  /// Imports legacy data into Isar in one transaction only when Isar is empty.
   Future<void> migrateFromLegacy({
     required List<ExerciseLog> logs,
     required ReminderSettings reminderSettings,
     required UserPreferences userPreferences,
   }) async {
     final isar = await _database.open();
+
+    final existingPrefs = await isar.userPreferencesEntitys.get(
+      PersistenceConstants.singletonEntityId,
+    );
+    if (existingPrefs != null && existingPrefs.storageVersion >= 1) {
+      return;
+    }
 
     final logEntities = logs
         .map(ExerciseLogEntity.fromModel)

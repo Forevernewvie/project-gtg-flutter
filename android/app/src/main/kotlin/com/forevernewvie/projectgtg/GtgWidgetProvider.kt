@@ -14,14 +14,15 @@ class GtgWidgetProvider : HomeWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_gtg).apply {
                 // Fetch data saved by Flutter's WidgetSyncService
                 val todayTotal = widgetData.getInt("gtg_today_total", 0)
-                val primaryExercise = widgetData.getString("gtg_primary_exercise", "pushUp")
+                val primaryExercise = widgetData.getString("gtg_primary_exercise", "pushUp") ?: "pushUp"
+                val safeExercise = primaryExercise.ifBlank { "pushUp" }
 
                 // Update Widget UI texts
-                setTextViewText(R.id.tv_title, "GTG " + primaryExercise?.uppercase())
+                setTextViewText(R.id.tv_title, "GTG ${safeExercise.uppercase()}")
                 setTextViewText(R.id.tv_reps, "$todayTotal")
 
                 // Button click intent to trigger Flutter background isolate
-                val uriStr = "gtgwidget://log?type=$primaryExercise&reps=1"
+                val uriStr = "gtgwidget://log?type=${Uri.encode(safeExercise)}&reps=1"
                 val backgroundIntent = HomeWidgetBackgroundIntent.getBroadcast(
                     context,
                     Uri.parse(uriStr)

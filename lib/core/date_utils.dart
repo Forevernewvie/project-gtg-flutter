@@ -9,11 +9,21 @@ bool isSameDay(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
+DateTime addCalendarDays(DateTime dateTime, int days) {
+  return DateTime(dateTime.year, dateTime.month, dateTime.day + days);
+}
+
+int calendarDaysBetween(DateTime from, DateTime to) {
+  final start = DateTime.utc(from.year, from.month, from.day);
+  final end = DateTime.utc(to.year, to.month, to.day);
+  return end.difference(start).inDays;
+}
+
 DateTime startOfWeek(DateTime dateTime) {
   final dayStart = startOfDay(dateTime);
   // DateTime.weekday: Mon=1 ... Sun=7
   final daysFromMonday = dayStart.weekday - DateTime.monday;
-  return dayStart.subtract(Duration(days: daysFromMonday));
+  return addCalendarDays(dayStart, -daysFromMonday);
 }
 
 DateTime startOfMonth(DateTime dateTime) {

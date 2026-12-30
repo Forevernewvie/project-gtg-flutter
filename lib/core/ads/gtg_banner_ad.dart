@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ad_config.dart';
+import 'ad_privacy_manager.dart';
 import 'ads_service.dart';
 
 class GtgBannerAd extends StatefulWidget {
@@ -20,29 +21,83 @@ class GtgBannerAd extends StatefulWidget {
   State<GtgBannerAd> createState() => _GtgBannerAdState();
 }
 
-class _GtgBannerAdState extends State<GtgBannerAd> {
-  static const Duration _retryDelay = Duration(seconds: 30);
+class _GtgBannerAdState extends State<GtgBannerAd> with WidgetsBindingObserver {
+  static const Duration _baseRetryDelay = Duration(seconds: 30);
+  static const int _maxRetryAttempts = 5;
 
   final AdsService _service = AdsService();
 
   BannerAd? _ad;
   AdSize? _adSize;
   int? _loadedForWidth;
+  int? _pendingWidth;
   bool _loading = false;
+  bool _loadScheduled = false;
   bool _failed = false;
+  bool _isResumed = true;
+  int _retryAttempt = 0;
+  int _loadGeneration = 0;
   Timer? _retryTimer;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AdPrivacyManager.instance.canRequestAdsListenable.addListener(
+      _handleConsentChanged,
+    );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AdPrivacyManager.instance.canRequestAdsListenable.removeListener(
+      _handleConsentChanged,
+    );
     _retryTimer?.cancel();
     _ad?.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    _isResumed = resumed;
+    if (!resumed) {
+      _retryTimer?.cancel();
+    } else if (_failed && _loadedForWidth == null) {
+      _scheduleRetry();
+    }
+  }
+
+  void _handleConsentChanged() {
+    if (!mounted) return;
+    if (!AdPrivacyManager.instance.canRequestAdsListenable.value &&
+        _ad != null) {
+      _retryTimer?.cancel();
+      final stale = _ad;
+      setState(() {
+        _ad = null;
+        _adSize = null;
+        _loadedForWidth = null;
+        _failed = false;
+      });
+      stale?.dispose();
+    }
+  }
+
   void _scheduleRetry() {
+    if (!_isResumed || _retryAttempt >= _maxRetryAttempts) return;
+
+    final multiplier = 1 << _retryAttempt;
+    final delay = Duration(
+      seconds: (_baseRetryDelay.inSeconds * multiplier).clamp(30, 300),
+    );
+    _retryAttempt += 1;
+
     _retryTimer?.cancel();
-    _retryTimer = Timer(_retryDelay, () {
-      if (!mounted) return;
+    _retryTimer = Timer(delay, () {
+      if (!mounted || !_isResumed) return;
       setState(() {
         _loadedForWidth = null;
         _failed = false;
@@ -51,20 +106,24 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
   }
 
   Future<void> _loadForWidth(int width) async {
-    if (!mounted) return;
-    if (_loading) return;
+    if (!mounted || !AdConfig.isEnabled) return;
+    if (_loading) {
+      _pendingWidth = width;
+      return;
+    }
     if (_loadedForWidth == width && _ad != null && _adSize != null) return;
 
-    if (!AdConfig.isEnabled) return;
-
+    final generation = ++_loadGeneration;
     _loading = true;
     _failed = false;
     _loadedForWidth = width;
+    _pendingWidth = null;
     _retryTimer?.cancel();
 
+    BannerAd? createdAd;
     try {
       final canLoadAds = await _service.ensureInitialized();
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       if (!canLoadAds) {
         setState(() {
           _loading = false;
@@ -76,7 +135,7 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
 
       final anchoredSize =
           await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       if (anchoredSize == null) {
         setState(() {
           _failed = true;
@@ -86,16 +145,19 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
         return;
       }
 
-      _ad?.dispose();
-      _ad = null;
-      _adSize = anchoredSize;
+      final previousAd = _ad;
+      setState(() {
+        _ad = null;
+        _adSize = anchoredSize;
+      });
+      previousAd?.dispose();
 
       final ad = _service.createBannerAd(
         size: anchoredSize,
         listener: BannerAdListener(
-          onAdFailedToLoad: (ad, error) {
-            ad.dispose();
-            if (!mounted) return;
+          onAdFailedToLoad: (failedAd, error) {
+            failedAd.dispose();
+            if (!mounted || generation != _loadGeneration) return;
             setState(() {
               _ad = null;
               _adSize = null;
@@ -104,24 +166,27 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
             });
             _scheduleRetry();
           },
-          onAdLoaded: (ad) {
-            if (!mounted) {
-              ad.dispose();
+          onAdLoaded: (loadedAd) {
+            if (!mounted || generation != _loadGeneration) {
+              loadedAd.dispose();
               return;
             }
             _retryTimer?.cancel();
+            _retryAttempt = 0;
             setState(() {
-              _ad = ad as BannerAd;
+              _ad = loadedAd as BannerAd;
               _failed = false;
               _loading = false;
             });
+            _drainPendingWidth();
           },
         ),
       );
-
-      ad.load();
+      createdAd = ad;
+      await ad.load();
     } catch (_) {
-      if (!mounted) return;
+      createdAd?.dispose();
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _ad = null;
         _adSize = null;
@@ -129,6 +194,17 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
         _loading = false;
       });
       _scheduleRetry();
+    }
+  }
+
+  void _drainPendingWidth() {
+    final nextWidth = _pendingWidth;
+    if (nextWidth != null && nextWidth != _loadedForWidth) {
+      _pendingWidth = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _loadForWidth(nextWidth);
+      });
     }
   }
 
@@ -143,32 +219,43 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
           return const SizedBox.shrink();
         }
 
+        final mediaPadding = MediaQuery.paddingOf(context);
         final resolvedPadding = widget.padding.resolve(
           Directionality.of(context),
         );
-        final availableWidth = (maxWidth - resolvedPadding.horizontal).floor();
+        final leftInset = resolvedPadding.left + mediaPadding.left;
+        final rightInset = resolvedPadding.right + mediaPadding.right;
+        final availableWidth = (maxWidth - leftInset - rightInset).floor();
         if (availableWidth <= 0) {
           return const SizedBox.shrink();
         }
 
-        if (_loadedForWidth != availableWidth && !_loading) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _loadForWidth(availableWidth);
-          });
+        if (_loadedForWidth != availableWidth && !_loadScheduled) {
+          if (_loading) {
+            _pendingWidth = availableWidth;
+          } else if (!_failed) {
+            _loadScheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _loadScheduled = false;
+              if (!mounted) return;
+              _loadForWidth(availableWidth);
+            });
+          }
         }
 
-        if (_ad == null || _adSize == null || _failed) {
+        final currentAd = _ad;
+        final currentSize = _adSize;
+        if (currentAd == null || currentSize == null || _failed) {
           return const SizedBox.shrink();
         }
 
-        final adWidth = _adSize!.width.toDouble();
+        final adWidth = currentSize.width.toDouble();
         final boundedAdWidth = adWidth > availableWidth
             ? availableWidth.toDouble()
             : adWidth;
-        final adHeight = _adSize!.height.toDouble();
+        final adHeight = currentSize.height.toDouble();
         final safeBottom = widget.includeBottomSafeArea
-            ? MediaQuery.paddingOf(context).bottom
+            ? mediaPadding.bottom
             : 0.0;
         final totalHeight =
             resolvedPadding.top +
@@ -180,9 +267,9 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
           height: totalHeight,
           child: Padding(
             padding: EdgeInsets.only(
-              left: resolvedPadding.left,
+              left: leftInset,
               top: resolvedPadding.top,
-              right: resolvedPadding.right,
+              right: rightInset,
               bottom: resolvedPadding.bottom + safeBottom,
             ),
             child: Align(
@@ -190,7 +277,7 @@ class _GtgBannerAdState extends State<GtgBannerAd> {
               child: SizedBox(
                 width: boundedAdWidth,
                 height: adHeight,
-                child: AdWidget(ad: _ad!),
+                child: AdWidget(key: ObjectKey(currentAd), ad: currentAd),
               ),
             ),
           ),

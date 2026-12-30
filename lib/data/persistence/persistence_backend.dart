@@ -46,8 +46,11 @@ final class JsonPersistenceBackend implements PersistenceBackend {
     final logs = <ExerciseLog>[];
     for (final item in raw) {
       final map = _tryMap(item);
-      if (map != null) {
+      if (map == null) continue;
+      try {
         logs.add(ExerciseLog.fromJson(map));
+      } on FormatException {
+        // Skip individual malformed log entries instead of losing the whole history.
       }
     }
     return logs;

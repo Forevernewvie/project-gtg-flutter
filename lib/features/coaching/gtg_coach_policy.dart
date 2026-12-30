@@ -80,9 +80,9 @@ abstract final class GtgCoachPolicy {
 
     final lastMaxTestedAt = preferences.primaryExerciseLastMaxTestedAt;
     final retestDue =
+        maxReps > 0 &&
         lastMaxTestedAt != null &&
-        startOfDay(now).difference(startOfDay(lastMaxTestedAt)).inDays >=
-            retestDueDays;
+        calendarDaysBetween(lastMaxTestedAt, now) >= retestDueDays;
 
     return GtgCoachSummary(
       primaryExercise: primaryExercise,

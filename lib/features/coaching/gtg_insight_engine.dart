@@ -58,9 +58,7 @@ class GtgInsightEngine {
   }
 
   List<ExerciseLog> _recentLogs(List<ExerciseLog> logs, DateTime now) {
-    final start = startOfDay(
-      now,
-    ).subtract(const Duration(days: lookbackDays - 1));
+    final start = addCalendarDays(startOfDay(now), -(lookbackDays - 1));
     return <ExerciseLog>[
       for (final log in logs)
         if (!log.timestamp.isBefore(start) && !log.timestamp.isAfter(now)) log,

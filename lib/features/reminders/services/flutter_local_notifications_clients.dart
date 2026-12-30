@@ -17,10 +17,11 @@ class IosReminderPermissionClient implements ReminderPermissionClient {
   Future<void> _ensureInitialized() async {
     await _initializer.run(() async {
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      // Never request permissions during initialize(); hasPermission() must be prompt-free.
       const ios = DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
       await _plugin.initialize(
         settings: const InitializationSettings(android: android, iOS: ios),
@@ -119,21 +120,25 @@ class FlutterReminderNotificationClient implements ReminderNotificationClient {
   final FlutterLocalNotificationsPlugin _plugin;
   final AsyncOnce _initializer = AsyncOnce();
 
+  Future<void> _refreshLocalTimezone() async {
+    try {
+      final info = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(info.identifier));
+    } catch (_) {
+      // Best-effort; keep current timezone location.
+    }
+  }
+
   Future<void> _ensureInitialized() async {
     await _initializer.run(() async {
       tzdata.initializeTimeZones();
-      try {
-        final info = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(info.identifier));
-      } catch (_) {
-        // Best-effort; fall back to timezone's default local location.
-      }
+      await _refreshLocalTimezone();
 
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
       const ios = DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
       await _plugin.initialize(
         settings: const InitializationSettings(android: android, iOS: ios),
@@ -169,17 +174,22 @@ class FlutterReminderNotificationClient implements ReminderNotificationClient {
     required String body,
   }) async {
     await _ensureInitialized();
-    await _plugin.cancelAll();
+    await _refreshLocalTimezone();
+    await _plugin.cancelAllPendingNotifications();
 
-    if (times.isEmpty) return;
+    final now = DateTime.now().add(const Duration(seconds: 2));
+    final futureTimes = times
+        .where((time) => time.isAfter(now))
+        .toList(growable: false);
+    if (futureTimes.isEmpty) return;
 
-    final first = times.first;
+    final first = futureTimes.first;
     final dayIndex =
         first.millisecondsSinceEpoch ~/ const Duration(days: 1).inMilliseconds;
     final base = (dayIndex % 2000000) * 100; // keep ids well under 2^31
 
-    for (var i = 0; i < times.length; i++) {
-      final scheduled = times[i];
+    for (var i = 0; i < futureTimes.length; i++) {
+      final scheduled = futureTimes[i];
       final id = base + i;
 
       await _plugin.zonedSchedule(

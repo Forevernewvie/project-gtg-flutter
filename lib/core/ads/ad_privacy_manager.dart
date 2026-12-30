@@ -85,6 +85,7 @@ class AdPrivacyManager {
   final ValueNotifier<bool> _privacyOptionsRequired = ValueNotifier<bool>(
     false,
   );
+  final ValueNotifier<bool> _canRequestAds = ValueNotifier<bool>(false);
   Future<bool>? _prepareFuture;
   Future<void>? _mobileAdsInitFuture;
   bool _mobileAdsInitialized = false;
@@ -92,16 +93,41 @@ class AdPrivacyManager {
   ValueListenable<bool> get privacyOptionsRequiredListenable =>
       _privacyOptionsRequired;
 
+  ValueListenable<bool> get canRequestAdsListenable => _canRequestAds;
+
   bool get isMobileAdsInitialized => _mobileAdsInitialized;
 
   Future<bool> prepareForAppLaunch() {
     if (!_isAdsEnabled()) {
       _privacyOptionsRequired.value = false;
+      _canRequestAds.value = false;
       return Future<bool>.value(false);
     }
 
-    _prepareFuture ??= _prepareInternal();
-    return _prepareFuture!;
+    final inFlight = _prepareFuture;
+    if (inFlight != null) return inFlight;
+
+    late final Future<bool> future;
+    future = _prepareInternal()
+        .then((canLoad) {
+          // Only cache once initialization fully succeeded so transient
+          // offline/consent errors can recover on the next retry.
+          if (!canLoad || !_mobileAdsInitialized) {
+            if (identical(_prepareFuture, future)) {
+              _prepareFuture = null;
+            }
+          }
+          return canLoad;
+        })
+        .catchError((Object _) {
+          if (identical(_prepareFuture, future)) {
+            _prepareFuture = null;
+          }
+          return false;
+        });
+
+    _prepareFuture = future;
+    return future;
   }
 
   Future<bool> ensureAdsCanLoad() => prepareForAppLaunch();
@@ -109,15 +135,35 @@ class AdPrivacyManager {
   Future<bool> showPrivacyOptionsForm() async {
     if (!_isAdsEnabled()) {
       _privacyOptionsRequired.value = false;
+      _canRequestAds.value = false;
       return false;
     }
 
     final completer = Completer<bool>();
-    await _client.showPrivacyOptionsForm((formError) {
-      completer.complete(formError == null);
-    });
+    try {
+      await _client.showPrivacyOptionsForm((formError) {
+        if (!completer.isCompleted) {
+          completer.complete(formError == null);
+        }
+      });
+    } catch (_) {
+      if (!completer.isCompleted) {
+        completer.complete(false);
+      }
+    }
+
+    final succeeded = await completer.future;
     await _refreshPrivacyOptionsRequirement();
-    return completer.future;
+    try {
+      final canRequest = await _client.canRequestAds();
+      _canRequestAds.value = canRequest;
+      if (!canRequest) {
+        _prepareFuture = null;
+      }
+    } catch (_) {
+      // Keep prior consent state if query fails transiently.
+    }
+    return succeeded;
   }
 
   Future<bool> _prepareInternal() async {
@@ -129,36 +175,61 @@ class AdPrivacyManager {
     await _refreshPrivacyOptionsRequirement();
 
     final canRequestAds = await _client.canRequestAds();
+    _canRequestAds.value = canRequestAds;
     if (canRequestAds) {
       await _ensureMobileAdsInitialized();
     }
     return canRequestAds;
   }
 
-  Future<bool> _requestConsentInfoUpdate() {
+  Future<bool> _requestConsentInfoUpdate() async {
     final completer = Completer<bool>();
-    _client.requestConsentInfoUpdate(
-      ConsentRequestParameters(),
-      () => completer.complete(true),
-      (_) => completer.complete(false),
-    );
+    try {
+      _client.requestConsentInfoUpdate(
+        ConsentRequestParameters(),
+        () {
+          if (!completer.isCompleted) completer.complete(true);
+        },
+        (_) {
+          if (!completer.isCompleted) completer.complete(false);
+        },
+      );
+    } catch (_) {
+      if (!completer.isCompleted) completer.complete(false);
+    }
     return completer.future;
   }
 
   Future<void> _loadAndShowConsentFormIfRequired() async {
     final completer = Completer<void>();
-    await _client.loadAndShowConsentFormIfRequired((_) {
-      completer.complete();
-    });
+    try {
+      await _client.loadAndShowConsentFormIfRequired((_) {
+        if (!completer.isCompleted) completer.complete();
+      });
+    } catch (_) {
+      if (!completer.isCompleted) completer.complete();
+    }
     await completer.future;
   }
 
   Future<void> _ensureMobileAdsInitialized() {
-    _mobileAdsInitFuture ??= () async {
-      await _initializeMobileAds();
-      _mobileAdsInitialized = true;
-    }();
-    return _mobileAdsInitFuture!;
+    final inFlight = _mobileAdsInitFuture;
+    if (inFlight != null) return inFlight;
+
+    late final Future<void> future;
+    future =
+        () async {
+          await _initializeMobileAds();
+          _mobileAdsInitialized = true;
+        }().catchError((Object error, StackTrace stackTrace) {
+          if (identical(_mobileAdsInitFuture, future)) {
+            _mobileAdsInitFuture = null;
+          }
+          Error.throwWithStackTrace(error, stackTrace);
+        });
+
+    _mobileAdsInitFuture = future;
+    return future;
   }
 
   Future<void> _refreshPrivacyOptionsRequirement() async {

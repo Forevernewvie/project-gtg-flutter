@@ -19,6 +19,7 @@ class IsarDatabase {
   final String databaseName;
 
   Isar? _isar;
+  Future<Isar>? _openFuture;
 
   /// Opens and memoizes the Isar instance for this process.
   Future<Isar> open() async {
@@ -27,6 +28,23 @@ class IsarDatabase {
       return existing;
     }
 
+    final inFlight = _openFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final future = _openInternal();
+    _openFuture = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_openFuture, future)) {
+        _openFuture = null;
+      }
+    }
+  }
+
+  Future<Isar> _openInternal() async {
     final baseDir = await _directoryProvider.getApplicationSupportDirectory();
     final appDir = Directory(
       '${baseDir.path}/${PersistenceConstants.appDirectoryName}',
@@ -35,7 +53,7 @@ class IsarDatabase {
       await appDir.create(recursive: true);
     }
 
-    _isar = await Isar.open(
+    final isar = await Isar.open(
       <CollectionSchema<dynamic>>[
         ExerciseLogEntitySchema,
         ReminderSettingsEntitySchema,
@@ -45,18 +63,19 @@ class IsarDatabase {
       directory: appDir.path,
       inspector: false,
     );
-
-    return _isar!;
+    _isar = isar;
+    return isar;
   }
 
   /// Closes the memoized Isar instance if it is currently open.
   Future<void> close({bool deleteFromDisk = false}) async {
     final current = _isar;
+    _isar = null;
+    _openFuture = null;
     if (current == null) return;
 
     if (current.isOpen) {
-      current.close(deleteFromDisk: deleteFromDisk);
+      await current.close(deleteFromDisk: deleteFromDisk);
     }
-    _isar = null;
   }
 }

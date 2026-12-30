@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -11,7 +12,7 @@ plugins {
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
 val isReleaseRequested = gradle.startParameter.taskNames.any {
@@ -31,7 +32,7 @@ fun readLocalProperty(name: String): String? {
     if (!local.exists()) return null
 
     val props = Properties()
-    props.load(FileInputStream(local))
+    FileInputStream(local).use { props.load(it) }
     return props.getProperty(name)
 }
 
@@ -43,11 +44,14 @@ val admobAppIdAndroid = System.getenv("ADMOB_APP_ID_ANDROID")
         ?.takeIf { it.isNotEmpty() }
     ?: ""
 
-val adsEnabled = (System.getenv("ADS_ENABLED")
-    ?.trim()
-    ?.lowercase()
-    ?.takeIf { it.isNotEmpty() }
-    ?: "false") !in setOf("false", "0")
+val rawAdsEnabled = System.getenv("ADS_ENABLED")?.trim()?.lowercase()
+val adsEnabled = when (rawAdsEnabled) {
+    null, "", "false", "0" -> false
+    "true", "1" -> true
+    else -> throw GradleException(
+        "Invalid ADS_ENABLED value '$rawAdsEnabled'. Expected true, false, 1, or 0.",
+    )
+}
 
 if (isReleaseRequested && adsEnabled && admobAppIdAndroid.isBlank()) {
     throw GradleException(
@@ -68,12 +72,7 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.forevernewvie.projectgtg"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -127,6 +126,12 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

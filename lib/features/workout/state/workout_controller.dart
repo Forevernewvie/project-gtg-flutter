@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/clock.dart';
+import '../../../core/date_utils.dart';
 import '../../../core/env.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/logging/logger_provider.dart';
 import '../../../core/models/exercise_log.dart';
 import '../../../core/models/exercise_type.dart';
 import '../../../data/persistence/persistence_repositories.dart';
+import '../../onboarding/state/user_preferences_controller.dart';
 import '../../widget_sync/application/widget_sync_service.dart';
 import '../../widget_sync/domain/widget_data_model.dart';
 
@@ -23,6 +26,8 @@ class WorkoutState {
 
 class WorkoutController extends AsyncNotifier<WorkoutState> {
   static const int _minReps = 1;
+  static const Uuid _uuid = Uuid();
+  Future<void> _writeChain = Future<void>.value();
 
   /// Loads workout logs from persistence.
   @override
@@ -40,71 +45,107 @@ class WorkoutController extends AsyncNotifier<WorkoutState> {
     }
   }
 
+  Future<T> _serialize<T>(Future<T> Function() action) {
+    final prev = _writeChain;
+    final run = prev.then((_) => action());
+    _writeChain = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
   /// Appends one new log and persists it atomically.
-  Future<void> addLog(
-    ExerciseType type,
-    int reps, {
-    DateTime? timestamp,
-  }) async {
-    final current = state.asData?.value;
-    if (current == null) {
-      return;
-    }
+  Future<void> addLog(ExerciseType type, int reps, {DateTime? timestamp}) {
+    return _serialize(() async {
+      final previous = state;
+      final current = previous.asData?.value ?? await future;
+      if (!ref.mounted) return;
 
-    final log = _buildLog(type: type, reps: reps, timestamp: timestamp);
+      final log = _buildLog(type: type, reps: reps, timestamp: timestamp);
+      final updated = List<ExerciseLog>.unmodifiable(<ExerciseLog>[
+        ...current.logs,
+        log,
+      ]);
+      state = AsyncData(WorkoutState(logs: updated));
 
-    final updated = List<ExerciseLog>.unmodifiable(<ExerciseLog>[
-      ...current.logs,
-      log,
-    ]);
-    state = AsyncData(WorkoutState(logs: updated));
-
-    try {
-      await _repository.saveLogs(updated);
-
-      // Keep native widget in sync with the new log
-      final now = ref.read(clockProvider).now();
-      final todayTotal = updated
-          .where(
-            (l) =>
-                l.type == type &&
-                l.timestamp.year == now.year &&
-                l.timestamp.month == now.month &&
-                l.timestamp.day == now.day,
-          )
-          .fold<int>(0, (sum, l) => sum + l.reps);
-
-      if (!Env.useFakes) {
-        await WidgetSyncService.syncData(
-          WidgetDataModel(
-            todayTotal: todayTotal,
-            targetTotal: 0,
-            primaryExercise: type,
-          ),
+      try {
+        await _repository.saveLogs(updated);
+      } catch (error, stackTrace) {
+        if (ref.mounted) {
+          state = previous;
+        }
+        _logger.error(
+          'Failed to persist workout logs.',
+          error: error,
+          stackTrace: stackTrace,
         );
+        rethrow;
       }
-    } catch (error, stackTrace) {
-      _logger.error(
-        'Failed to persist workout logs.',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+
+      if (!ref.mounted || Env.useFakes) return;
+      await _syncWidgetSafely(updated, fallbackType: type);
+    });
   }
 
   /// Clears all logs and persists the empty state.
-  Future<void> clearAll() async {
-    state = const AsyncData(WorkoutState(logs: <ExerciseLog>[]));
+  Future<void> clearAll() {
+    return _serialize(() async {
+      final previous = state;
+      state = const AsyncData(WorkoutState(logs: <ExerciseLog>[]));
+      try {
+        await _repository.saveLogs(<ExerciseLog>[]);
+      } catch (error, stackTrace) {
+        if (ref.mounted) {
+          state = previous;
+        }
+        _logger.error(
+          'Failed to clear workout logs.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        rethrow;
+      }
+
+      if (!ref.mounted || Env.useFakes) return;
+      await _syncWidgetSafely(const <ExerciseLog>[]);
+    });
+  }
+
+  Future<void> _syncWidgetSafely(
+    List<ExerciseLog> logs, {
+    ExerciseType? fallbackType,
+  }) async {
     try {
-      await _repository.saveLogs(<ExerciseLog>[]);
+      final prefs = ref.read(userPreferencesControllerProvider).asData?.value;
+      final primaryExercise =
+          prefs?.primaryExercise ?? fallbackType ?? ExerciseType.pushUp;
+      final targetTotal = prefs == null
+          ? 0
+          : prefs.primaryExerciseDailySetTarget *
+                (prefs.primaryExerciseMaxReps > 0
+                    ? (prefs.primaryExerciseMaxReps * 0.5).floor().clamp(
+                        1,
+                        prefs.primaryExerciseMaxReps,
+                      )
+                    : 0);
+      final now = ref.read(clockProvider).now();
+      final todayTotal = logs
+          .where(
+            (l) => l.type == primaryExercise && isSameDay(l.timestamp, now),
+          )
+          .fold<int>(0, (sum, l) => sum + l.reps);
+
+      await WidgetSyncService.syncData(
+        WidgetDataModel(
+          todayTotal: todayTotal,
+          targetTotal: targetTotal,
+          primaryExercise: primaryExercise,
+        ),
+      );
     } catch (error, stackTrace) {
-      _logger.error(
-        'Failed to clear workout logs.',
+      _logger.warning(
+        'Failed to sync home widget after workout update.',
         error: error,
         stackTrace: stackTrace,
       );
-      rethrow;
     }
   }
 
@@ -118,7 +159,7 @@ class WorkoutController extends AsyncNotifier<WorkoutState> {
     final normalizedReps = reps < _minReps ? _minReps : reps;
 
     return ExerciseLog(
-      id: now.microsecondsSinceEpoch.toString(),
+      id: _uuid.v4(),
       type: type,
       reps: normalizedReps,
       timestamp: now,

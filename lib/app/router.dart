@@ -9,11 +9,11 @@ import '../features/settings/presentation/screens/all_logs_screen.dart';
 import '../features/workout/presentation/screens/dashboard_screen.dart';
 import 'app_shell.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
-
-GoRouter createRouter() {
+GoRouter createRouter({GlobalKey<NavigatorState>? navigatorKey}) {
+  final rootNavigatorKey =
+      navigatorKey ?? GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/home',
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
@@ -48,17 +48,17 @@ GoRouter createRouter() {
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'coach',
-                    parentNavigatorKey: _rootNavigatorKey,
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const GtgCoachScreen(),
                   ),
                   GoRoute(
                     path: 'reminders',
-                    parentNavigatorKey: _rootNavigatorKey,
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const ReminderSettingsScreen(),
                   ),
                   GoRoute(
                     path: 'logs',
-                    parentNavigatorKey: _rootNavigatorKey,
+                    parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const AllLogsScreen(),
                   ),
                 ],
